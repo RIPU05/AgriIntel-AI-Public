@@ -2,6 +2,8 @@
 
 > This is a proposed schema. It does not describe implemented tables.
 
+Milestone 3 implements only an in-memory FPO import record and XLSX export, not the database tables proposed below. It retains source URL, publisher, title, unknown publication date, retrieval date, PDF hash, local input hash, page/row locator, complete raw input fields, normalized district/name/registration date, status, duplicate flag, review notes, and explicit verification events. The source PDF's list-as-of period is unknown; a row's registration date is an event date.
+
 ## Core entities
 
 - Source: publisher, title, URL/file identity, publication date, retrieval date, access method, restrictions.
