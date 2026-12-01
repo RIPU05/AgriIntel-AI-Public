@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Font, PatternFill
 
 
 Status = Literal["extracted", "needs_review", "human_verified"]
@@ -37,7 +38,7 @@ SOURCES = {
         url="https://sfacindia.com/PDFs/List-of-FPO%20identified-by-SFAC/List%20of%20FPOs%20in%20the%20State%20of%20Rajasthan.pdf?var=9958569.25855",
         publication_date=None,
         reference_period_note="Registration date is row-specific; PDF list-as-of date unknown",
-        access_method="Public PDF; selected rows manually transcribed to CSV",
+        access_method="Public PDF; selected rows extracted into local review CSV",
         source_sha256="a8bf54704ee1105a19d2c9b1e930b772b8af99c11681866a83ea929dcfea4e48",
     )
 }
@@ -173,8 +174,15 @@ def mark_human_verified(record: Record, *, reviewer: str, reason: str, evidence_
 
 def export_xlsx(records: list[Record], path: str | Path) -> None:
     workbook = Workbook()
-    sheet = workbook.active
-    sheet.title = "FPO evidence"
+    view = workbook.active
+    view.title = "Research records"
+    view.append(("PDF page", "S. No.", "District", "FPO name", "Registration date as printed",
+                 "Registration date ISO", "Review status", "Review notes"))
+    for record in records:
+        view.append((record.raw_values.get("page_number"), record.raw_values.get("row_number"),
+                     record.district, record.fpo_name, record.raw_values.get("registration_date"),
+                     record.registration_date, record.status, "; ".join(record.review_notes)))
+    sheet = workbook.create_sheet("FPO evidence")
     columns = (
         "source_id", "publisher", "source_title", "source_url", "source_publication_date",
         "source_reference_period_note", "retrieved_on", "input_file", "input_sha256",
@@ -202,15 +210,48 @@ def export_xlsx(records: list[Record], path: str | Path) -> None:
     summary.append(("Source publication / list-as-of date", "Not reported in inspected PDF"))
     summary.append(("Current operational status", "Not established by historical listing"))
     method = workbook.create_sheet("Methodology")
+    method.append(("Research method and limitations",))
     for line in (
         "Source: SFAC, List of FPOs Promoted by SFAC in the State of Rajasthan.",
         "Original PDF SHA-256 and URL are retained in each record.",
-        "pypdf text extraction segmented numbered rows; selected candidates were reviewed against source text.",
+        "pypdf segmented numbered rows; Codex audited selected fields against extracted PDF text. Human review remains pending.",
         "Raw values and normalized values are separate; ambiguous dates remain unparsed and require review.",
+        "The date strings 12.Okt.19 and 31.Okt.19 remain raw with no normalized date in this sample.",
         "Extracted and needs_review do not mean human_verified; no current status is established.",
         "Local review CSV can be manually corrected before reimport and export.",
     ):
         method.append((line,))
+    _style_sheet(view, {"A": 12, "B": 12, "C": 20, "D": 55, "E": 27, "F": 24, "G": 20, "H": 46}, filter_rows=True)
+    _style_sheet(sheet, {"A": 30, "B": 38, "C": 53, "D": 65, "E": 24, "F": 55,
+                         "G": 17, "H": 29, "I": 66, "J": 66, "K": 42, "L": 70,
+                         "M": 20, "N": 55, "O": 24, "P": 19, "Q": 15, "R": 42, "S": 45}, filter_rows=True)
+    _style_sheet(summary, {"A": 40, "B": 63})
+    _style_sheet(method, {"A": 105})
+    for row in view.iter_rows(min_row=2):
+        if row[6].value == "needs_review":
+            row[6].fill = PatternFill("solid", fgColor="FFF0C2")
+            row[6].font = Font(color="7A4D00", bold=True)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     workbook.save(path)
+
+
+def _style_sheet(sheet, widths: dict[str, int], *, filter_rows: bool = False) -> None:
+    sheet.freeze_panes = "A2"
+    sheet.sheet_view.zoomScale = 85
+    sheet.row_dimensions[1].height = 31
+    sheet.sheet_properties.pageSetUpPr.fitToPage = True
+    if filter_rows:
+        sheet.auto_filter.ref = sheet.dimensions
+    for letter, width in widths.items():
+        sheet.column_dimensions[letter].width = width
+    for cell in sheet[1]:
+        cell.fill = PatternFill("solid", fgColor="173A52")
+        cell.font = Font(color="FFFFFF", bold=True)
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+    for row in sheet.iter_rows(min_row=2):
+        sheet.row_dimensions[row[0].row].height = 34 if sheet.title != "Methodology" else 45
+        for cell in row:
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+            if cell.row % 2 == 0:
+                cell.fill = PatternFill("solid", fgColor="F2F6F8")

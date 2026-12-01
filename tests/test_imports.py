@@ -84,7 +84,7 @@ def test_xlsx_input_and_export_preserve_null_and_provenance(tmp_path):
     export_xlsx([record], output_path)
     output = load_workbook(output_path, read_only=True)
     try:
-        rows = list(output.active.values)
+        rows = list(output["FPO evidence"].values)
         exported = dict(zip(rows[0], rows[1]))
         assert exported["registration_date"] is None
         assert exported["source_url"] == SOURCES[SOURCE_ID].url
@@ -110,3 +110,31 @@ def test_source_hash_rejects_unrelated_file(tmp_path):
     path.write_bytes(b"synthetic fixture, not a real PDF")
     with pytest.raises(ValueError, match="SHA-256"):
         check_source_file(path, source_id=SOURCE_ID)
+
+
+def test_workbook_readable_research_view_preserves_evidence(tmp_path):
+    path = synthetic_csv(tmp_path, [synthetic_row(registration_date="12.Okt.19")])
+    record = import_fpos(path, source_id=SOURCE_ID, retrieved_on="2026-12-01")[0]
+    output_path = tmp_path / "SYNTHETIC-readable.xlsx"
+    export_xlsx([record], output_path)
+    workbook = load_workbook(output_path)
+    try:
+        assert workbook.sheetnames == ["Research records", "FPO evidence", "Data quality", "Methodology"]
+        view = workbook["Research records"]
+        assert view.freeze_panes == "A2"
+        assert view.auto_filter.ref == "A1:H2"
+        assert view.column_dimensions["D"].width >= 35
+        headers = [cell.value for cell in view[1]]
+        row = dict(zip(headers, [cell.value for cell in view[2]]))
+        assert row["Registration date as printed"] == "12.Okt.19"
+        assert row["Registration date ISO"] is None
+        assert row["Review status"] == "needs_review"
+        evidence = workbook["FPO evidence"]
+        assert evidence.freeze_panes == "A2"
+        assert evidence.auto_filter.ref == "A1:S2"
+        raw = json.loads(evidence["L2"].value)
+        assert raw["registration_date"] == "12.Okt.19"
+        assert evidence["J2"].value == SOURCES[SOURCE_ID].source_sha256
+        assert workbook["Data quality"].freeze_panes == "A2"
+    finally:
+        workbook.close()
