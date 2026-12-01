@@ -147,6 +147,8 @@ def import_fpos(path: str | Path, *, source_id: str, retrieved_on: str) -> list[
             record.review_notes.append("Unparsed registration date")
         if not raw_date:
             record.review_notes.append("Registration date not reported in input")
+        if _normalized_text(raw.get("extraction_notes")):
+            record.review_notes.append(f"PDF extraction: {raw['extraction_notes']}")
         if district and name:
             key = (district.casefold(), name.casefold())
             if key in seen:
@@ -190,6 +192,25 @@ def export_xlsx(records: list[Record], path: str | Path) -> None:
             record.duplicate, "; ".join(record.review_notes),
             json.dumps(record.verification_events, ensure_ascii=False),
         ))
+    summary = workbook.create_sheet("Data quality")
+    summary.append(("Metric", "Value"))
+    summary.append(("Total records", len(records)))
+    summary.append(("Records requiring review", sum(record.status == "needs_review" for record in records)))
+    summary.append(("Duplicate candidates", sum(record.duplicate for record in records)))
+    for field_name in ("district", "fpo_name", "registration_date"):
+        summary.append((f"Missing normalized {field_name}", sum(getattr(record, field_name) is None for record in records)))
+    summary.append(("Source publication / list-as-of date", "Not reported in inspected PDF"))
+    summary.append(("Current operational status", "Not established by historical listing"))
+    method = workbook.create_sheet("Methodology")
+    for line in (
+        "Source: SFAC, List of FPOs Promoted by SFAC in the State of Rajasthan.",
+        "Original PDF SHA-256 and URL are retained in each record.",
+        "pypdf text extraction segmented numbered rows; selected candidates were reviewed against source text.",
+        "Raw values and normalized values are separate; ambiguous dates remain unparsed and require review.",
+        "Extracted and needs_review do not mean human_verified; no current status is established.",
+        "Local review CSV can be manually corrected before reimport and export.",
+    ):
+        method.append((line,))
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     workbook.save(path)
