@@ -1,6 +1,17 @@
-# Planned architecture
+# Architecture
 
-> Status: PLANNED. The components and flows below are design targets, not implemented software.
+> Status: local API and persistence implemented; dashboard, human-verification API, broader domain entities and PostgreSQL remain planned.
+
+## Implemented boundaries
+
+- `agriintel.api`: versioned HTTP routes and bounded multipart uploads; no arbitrary server paths.
+- `agriintel.database` and `agriintel.models`: SQLite configuration and relational tables.
+- `agriintel.schemas`: Pydantic API representations.
+- `agriintel.repository`: source verification, atomic import and deterministic queries.
+- `agriintel.imports`, `pdf_extract`, and existing CLIs: unchanged extraction, review and XLSX workflow.
+- `agriintel.db_cli`: local reviewed-file-to-database command.
+
+The registered PDF SHA-256 is checked before parsing. A single transaction persists source, exact new claims and import run; failures roll back. Exact same input hash returns its existing run. Changed files preserve differing raw claims at the same locator. All APIs are local development surfaces, with no authentication or production deployment hardening.
 
 ~~~mermaid
 flowchart LR
@@ -27,4 +38,4 @@ flowchart LR
 - Human verification: explicit reviewer decisions; no automatic promotion to verified.
 - SQLite: initial local persistence; PostgreSQL remains a later migration option.
 
-No module is implemented as of this milestone.
+The diagram remains a target-state view: Next.js, generalized normalization, human verification workflow, and UI-linked export are not yet implemented.

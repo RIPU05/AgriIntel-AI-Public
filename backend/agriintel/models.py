@@ -1,0 +1,77 @@
+"""Persistent source-backed FPO research and import audit tables."""
+
+from datetime import date, datetime, timezone
+
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .database import Base
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+class Source(Base):
+    __tablename__ = "sources"
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    publisher: Mapped[str] = mapped_column(Text, nullable=False)
+    original_url: Mapped[str] = mapped_column(Text, nullable=False)
+    publication_date: Mapped[date | None] = mapped_column(Date)
+    retrieval_date: Mapped[date] = mapped_column(Date, nullable=False)
+    source_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    reference_period_notes: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class FpoRecord(Base):
+    __tablename__ = "fpo_records"
+    __table_args__ = (
+        UniqueConstraint("source_id", "claim_sha256"),
+        CheckConstraint("review_status IN ('extracted','needs_review','human_verified','rejected')"),
+        CheckConstraint("review_status != 'human_verified'", name="no_unreviewed_verification"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"), nullable=False)
+    state: Mapped[str | None] = mapped_column(Text)
+    district: Mapped[str | None] = mapped_column(Text)
+    raw_fpo_name: Mapped[str | None] = mapped_column(Text)
+    normalized_fpo_name: Mapped[str | None] = mapped_column(Text)
+    raw_registration_date: Mapped[str | None] = mapped_column(Text)
+    normalized_registration_date: Mapped[date | None] = mapped_column(Date)
+    evidence_page: Mapped[str] = mapped_column(String(30), nullable=False)
+    evidence_row: Mapped[str] = mapped_column(String(30), nullable=False)
+    source_excerpt: Mapped[str | None] = mapped_column(Text)
+    raw_values: Mapped[dict] = mapped_column(JSON, nullable=False)
+    review_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    duplicate_flag: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    review_notes: Mapped[list] = mapped_column(JSON, nullable=False)
+    claim_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+    source: Mapped[Source] = relationship()
+
+
+class ImportRun(Base):
+    __tablename__ = "import_runs"
+    __table_args__ = (UniqueConstraint("source_id", "input_sha256"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"), nullable=False)
+    input_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    record_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    inserted_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    skipped_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    error_information: Mapped[str | None] = mapped_column(Text)
+
+
+class VerificationEvent(Base):
+    __tablename__ = "verification_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    record_id: Mapped[int] = mapped_column(ForeignKey("fpo_records.id"), nullable=False)
+    reviewer: Mapped[str] = mapped_column(Text, nullable=False)
+    review_decision: Mapped[str] = mapped_column(String(30), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    previous_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    new_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
