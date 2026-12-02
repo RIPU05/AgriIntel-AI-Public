@@ -1,0 +1,53 @@
+{
+  "$description": "Proposed AgriIntel AI light-theme design tokens; specification only, no frontend dependency.",
+  "color": {
+    "background": { "page": "#F5F5F0", "inverse": "#142D25" },
+    "surface": { "default": "#FFFFFF", "subtle": "#DCE2DA", "selected": "#E3EFE8", "hover": "#EDF2EC" },
+    "text": { "primary": "#202823", "secondary": "#59655D", "muted": "#59655D", "inverse": "#FFFFFF" },
+    "border": { "subtle": "#DCE2DA", "strong": "#6D7B70", "selected": "#2D6950" },
+    "action": { "primary": "#2D6950", "primaryHover": "#142D25", "primaryText": "#FFFFFF", "secondaryBackground": "#FFFFFF", "secondaryText": "#142D25" },
+    "focus": { "lightSurface": "#1C5E93", "darkSurface": "#FFFFFF" },
+    "control": { "disabledBackground": "#ECEFEC", "disabledText": "#59655D" },
+    "status": {
+      "information": { "background": "#E7F1F8", "text": "#1D5276" },
+      "success": { "background": "#E2EFE6", "text": "#244D39" },
+      "warning": { "background": "#FFF0D4", "text": "#704A13" },
+      "error": { "background": "#F9E6E3", "text": "#8E3434" },
+      "extracted": { "background": "#E8EDF0", "text": "#344F5D" },
+      "needsReview": { "background": "#FFF0D4", "text": "#704A13" },
+      "humanVerified": { "background": "#E2EFE6", "text": "#244D39" },
+      "rejected": { "background": "#F9E6E3", "text": "#8E3434" },
+      "duplicateCandidate": { "background": "#EEE9F4", "text": "#5C3F72" },
+      "unavailable": { "background": "#ECEFEC", "text": "#4D5650" },
+      "unresolved": { "background": "#F5EBDD", "text": "#744720" }
+    },
+    "accent": { "amberDecorative": "#A57326", "clayDecorative": "#A84646", "verifiedOriginal": "#36634C" }
+  },
+  "typography": {
+    "family": { "ui": "Inter, system-ui, sans-serif", "editorial": "Source Serif 4, Georgia, serif", "evidence": "IBM Plex Mono, ui-monospace, monospace" },
+    "display": { "family": "editorial", "size": "48px", "weight": 600, "lineHeight": 1.08, "letterSpacing": "-0.02em", "tabletSize": "36px", "mobileSize": "30px" },
+    "pageTitle": { "family": "ui", "size": "26px", "weight": 650, "lineHeight": 1.2, "letterSpacing": "-0.015em", "mobileSize": "22px" },
+    "sectionTitle": { "family": "ui", "size": "18px", "weight": 650, "lineHeight": 1.35, "letterSpacing": "-0.01em", "mobileSize": "17px" },
+    "body": { "family": "ui", "size": "16px", "weight": 400, "lineHeight": 1.55, "letterSpacing": "0em" },
+    "navigation": { "family": "ui", "size": "14px", "weight": 600, "lineHeight": 1.35, "letterSpacing": "0em" },
+    "table": { "family": "ui", "size": "14px", "weight": 400, "lineHeight": 1.45, "letterSpacing": "0em", "mobileSize": "15px" },
+    "label": { "family": "ui", "size": "13px", "weight": 600, "lineHeight": 1.35, "letterSpacing": "0.005em" },
+    "metadata": { "family": "ui", "size": "13px", "weight": 400, "lineHeight": 1.45, "letterSpacing": "0em" },
+    "caption": { "family": "ui", "size": "13px", "weight": 400, "lineHeight": 1.45, "letterSpacing": "0em" },
+    "number": { "family": "ui", "size": "14px", "weight": 600, "lineHeight": 1.35, "letterSpacing": "0em", "numericFeature": "tabular-nums" },
+    "evidenceRef": { "family": "evidence", "size": "12px", "weight": 500, "lineHeight": 1.45, "letterSpacing": "0em" },
+    "evidenceQuote": { "family": "editorial", "size": "16px", "weight": 400, "lineHeight": 1.6, "letterSpacing": "0em" }
+  },
+  "spacing": { "0": "0px", "1": "4px", "2": "8px", "3": "12px", "4": "16px", "6": "24px", "8": "32px", "12": "48px", "16": "64px", "24": "96px" },
+  "radius": { "none": "0px", "control": "4px", "surface": "8px" },
+  "borderWidth": { "structural": "1px", "selected": "2px", "focus": "3px" },
+  "shadow": { "none": "none", "overlay": "0 8px 24px rgba(20, 45, 37, 0.12)" },
+  "layout": {
+    "public": { "maxWidth": "1200px", "readingWidth": "760px", "marginMobile": "24px", "marginTablet": "40px", "marginDesktop": "64px", "gridColumnsDesktop": 12, "gridColumnsTablet": 6, "gutterDesktop": "24px", "gutterTablet": "20px", "gutterMobile": "16px" },
+    "workspace": { "maxWidth": "1600px", "sidebarWidth": "224px", "headerHeight": "56px", "insetDesktop": "24px", "insetTablet": "16px", "insetMobile": "12px", "inspectorMinWidth": "420px", "inspectorPreferredMinWidth": "520px", "inspectorPreferredMaxWidth": "680px", "resultsSplitPercent": 55, "inspectorSplitPercent": 45 },
+    "table": { "rowCompactMinHeight": "48px", "rowComfortableMinHeight": "60px", "cellPaddingBlock": "12px", "cellPaddingInline": "16px" },
+    "form": { "controlMinHeight": "44px", "fieldGap": "16px", "groupGap": "24px" }
+  },
+  "motion": { "panel": "160ms", "menuDialog": "120ms", "filterFeedback": "120ms", "reduced": "0ms", "easing": "ease-out" },
+  "breakpoint": { "mobileMax": "639px", "tabletMin": "640px", "desktopMin": "1024px", "wideMin": "1280px" }
+}
