@@ -1,0 +1,69 @@
+import Link from "next/link";
+import { BrandLogo } from "./brand-logo";
+
+const publicItems = [
+  { href: "/methodology", label: "The method" },
+  { href: "/workspace/explore", label: "Evidence workspace" },
+  { href: "/research-scope", label: "Research scope" },
+  { href: "/about", label: "About" },
+];
+
+export function PublicHeader() {
+  return (
+    <header className="public-header">
+      <div className="public-header__inner">
+        <BrandLogo />
+        <span className="header-identity">Agricultural research / India</span>
+        <nav className="public-nav" aria-label="Public navigation">
+          {publicItems.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}
+          <Link className="header-action" href="/workspace/explore">Explore the workspace <span aria-hidden="true">↗</span></Link>
+        </nav>
+        <details className="mobile-menu">
+          <summary aria-label="Open navigation"><span>Menu</span><span aria-hidden="true">☰</span></summary>
+          <nav aria-label="Mobile navigation">
+            {publicItems.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}
+          </nav>
+        </details>
+      </div>
+    </header>
+  );
+}
+
+export function PublicFooter() {
+  return (
+    <footer className="public-footer">
+      <div className="public-footer__main">
+        <div><BrandLogo compact /><p>Source-backed research, with uncertainty kept visible.</p></div>
+        <nav aria-label="Footer navigation">
+          <Link href="/methodology">Methodology</Link>
+          <Link href="/research-scope">Research scope</Link>
+          <Link href="/about">About</Link>
+        </nav>
+        <p className="footer-boundary">Historical FPO research is the first local domain. AgriIntel AI is not a public live directory or an automatically verified service.</p>
+      </div>
+      <small>AgriIntel AI · Research prototype</small>
+    </footer>
+  );
+}
+
+const workspaceItems = [
+  { href: "/workspace/explore", label: "Explore" },
+  { href: "/workspace/sources", label: "Sources" },
+  { href: "/workspace/review", label: "Review" },
+  { href: "/workspace/reports", label: "Reports" },
+];
+
+export function WorkspaceNavigation() {
+  return (
+    <div className="workspace-nav-shell">
+      <div className="workspace-nav-brand"><BrandLogo /><span>Research workspace / historical FPO records</span></div>
+      <nav className="workspace-nav" aria-label="Research workspace">
+        {workspaceItems.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}
+      </nav>
+      <details className="workspace-mobile-menu">
+        <summary>Sections <span aria-hidden="true">☰</span></summary>
+        <nav aria-label="Mobile workspace navigation">{workspaceItems.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}</nav>
+      </details>
+    </div>
+  );
+}
