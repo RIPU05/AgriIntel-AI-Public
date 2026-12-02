@@ -1,0 +1,3 @@
+/* Token values are loaded from the copied, approved design-tokens.json by preview.js. */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600&display=swap');
+:root { --typography-family-ui: Inter, system-ui, sans-serif; --typography-family-editorial: 'Source Serif 4', Georgia, serif; --typography-family-evidence: 'IBM Plex Mono', ui-monospace, monospace; }
