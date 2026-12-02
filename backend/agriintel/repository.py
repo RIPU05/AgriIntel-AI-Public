@@ -4,9 +4,10 @@ import hashlib
 import json
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from . import imports, models
+from .review import values
 
 
 def persist_import(session, *, source_id: str, pdf_path, input_path, retrieved_on: date):
@@ -39,14 +40,36 @@ def persist_import(session, *, source_id: str, pdf_path, input_path, retrieved_o
             claim_hash = hashlib.sha256(json.dumps([raw.get("page_number"), raw.get("row_number"), raw], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
             if session.scalar(select(models.FpoRecord.id).where(models.FpoRecord.source_id == source_id, models.FpoRecord.claim_sha256 == claim_hash)) is not None:
                 continue
+            candidates = session.scalars(select(models.FpoRecord).where(models.FpoRecord.source_id == source_id,
+                or_((models.FpoRecord.evidence_page == raw["page_number"]) &
+                    (models.FpoRecord.evidence_row == raw["row_number"]),
+                    (func.lower(models.FpoRecord.district) == (record.district or "").lower()) &
+                    (func.lower(models.FpoRecord.normalized_fpo_name) == (record.fpo_name or "").lower())))).all()
+            notes = list(record.review_notes)
+            if candidates:
+                notes.append("Possible duplicate or conflicting claim; compare independent evidence")
+                for candidate in candidates:
+                    candidate.duplicate_flag = True
+                    candidate.review_notes = [*candidate.review_notes,
+                        "Possible duplicate or conflicting claim; compare independent evidence"]
+                    if candidate.review_status == "human_verified":
+                        session.add(models.VerificationEvent(record_id=candidate.id,
+                            reviewer="system:import", review_decision="request_review",
+                            reason="New possible duplicate or conflicting claim imported",
+                            previous_status="human_verified", new_status="needs_review",
+                            previous_values=values(candidate), corrected_values=None,
+                            evidence_checked=False))
+                    if candidate.review_status != "rejected":
+                        candidate.review_status = "needs_review"
             session.add(models.FpoRecord(source_id=source_id, state=raw.get("state"), district=record.district,
                 raw_fpo_name=raw.get("fpo_name"), normalized_fpo_name=record.fpo_name,
                 raw_registration_date=raw.get("registration_date"),
                 normalized_registration_date=date.fromisoformat(record.registration_date) if record.registration_date else None,
                 evidence_page=raw["page_number"], evidence_row=raw["row_number"],
                 source_excerpt=raw.get("source_excerpt"), raw_values=raw,
-                review_status=record.status, duplicate_flag=record.duplicate,
-                review_notes=record.review_notes, claim_sha256=claim_hash))
+                review_status="needs_review" if candidates else record.status,
+                duplicate_flag=record.duplicate or bool(candidates),
+                review_notes=notes, claim_sha256=claim_hash))
             inserted += 1
         run = models.ImportRun(source_id=source_id, input_sha256=input_hash,
             record_count=len(records), inserted_count=inserted, skipped_count=len(records)-inserted)

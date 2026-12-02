@@ -2,7 +2,9 @@
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class FromOrm(BaseModel):
@@ -49,3 +51,45 @@ class ImportOut(FromOrm):
     inserted_count: int
     skipped_count: int
     error_information: str | None
+
+
+class Correction(BaseModel):
+    normalized_fpo_name: str | None = Field(default=None, max_length=500)
+    normalized_registration_date: date | None = None
+    district: str | None = Field(default=None, max_length=200)
+
+
+class ReviewRequest(BaseModel):
+    action: Literal["request_review", "correct", "approve", "reject", "resolve_duplicate"]
+    reviewer: str = Field(min_length=1, max_length=200)
+    reason: str = Field(min_length=1, max_length=2000)
+    evidence_checked: bool
+    corrections: Correction | None = None
+
+
+class VerificationEventOut(FromOrm):
+    id: int
+    record_id: int
+    reviewer: str
+    review_decision: str
+    reason: str
+    previous_status: str
+    new_status: str
+    previous_values: dict | None
+    corrected_values: dict | None
+    evidence_checked: bool | None
+    timestamp: datetime
+
+
+class ReviewResult(BaseModel):
+    record: RecordOut
+    event: VerificationEventOut
+
+
+class QueueItem(RecordOut):
+    review_reason: str | None
+
+
+class EvidenceOut(BaseModel):
+    record: RecordOut
+    source: SourceOut

@@ -2,8 +2,10 @@
 
 import os
 from pathlib import Path
+import sqlite3
+from datetime import datetime, timezone
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import MetaData, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 
@@ -27,6 +29,75 @@ def make_engine(url: str | None = None):
 def initialize(engine):
     from . import models  # noqa: F401
     Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(verification_events)")}
+        if "evidence_checked" not in columns:
+            return  # Legacy database remains readable until explicit upgrade.
+        connection.exec_driver_sql("""CREATE TRIGGER IF NOT EXISTS require_review_event_insert
+        BEFORE INSERT ON fpo_records WHEN NEW.review_status = 'human_verified'
+        BEGIN SELECT RAISE(ABORT, 'human verification requires an event'); END""")
+        connection.exec_driver_sql("""CREATE TRIGGER IF NOT EXISTS require_review_event_update
+        BEFORE UPDATE OF review_status ON fpo_records
+        WHEN NEW.review_status = 'human_verified' AND OLD.review_status != 'human_verified'
+        AND NOT EXISTS (SELECT 1 FROM verification_events WHERE record_id = NEW.id
+          AND id = (SELECT MAX(id) FROM verification_events WHERE record_id = NEW.id)
+          AND previous_status = OLD.review_status
+          AND new_status = 'human_verified' AND evidence_checked = 1)
+        BEGIN SELECT RAISE(ABORT, 'human verification requires an event'); END""")
+
+
+def needs_review_upgrade(engine):
+    """Detect the previous blanket verification check without changing data."""
+    if engine.dialect.name != "sqlite":
+        raise ValueError("Review upgrade supports SQLite only")
+    with engine.connect() as connection:
+        sql = connection.exec_driver_sql("SELECT sql FROM sqlite_master WHERE type='table' AND name='fpo_records'").scalar()
+        if not sql:
+            return False
+        columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(verification_events)")}
+        return "no_unreviewed_verification" in sql or "previous_values" not in columns
+
+
+def upgrade_review_schema(engine):
+    """Back up and transactionally upgrade a v1 SQLite file; never drop records."""
+    from . import models
+    if not needs_review_upgrade(engine):
+        return None
+    database = engine.url.database
+    if not database or database == ":memory:":
+        raise ValueError("Upgrade requires a file-backed SQLite database")
+    backup = Path(database).with_name(Path(database).stem + ".pre-review-" +
+        datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f") + ".sqlite3")
+    with sqlite3.connect(database) as original, sqlite3.connect(backup) as saved:
+        original.backup(saved)
+    with engine.connect() as connection:
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        connection.commit()
+        try:
+            with connection.begin():
+                sql = connection.exec_driver_sql("SELECT sql FROM sqlite_master WHERE type='table' AND name='fpo_records'").scalar()
+                if "no_unreviewed_verification" in sql:
+                    metadata = MetaData()
+                    models.Source.__table__.to_metadata(metadata)
+                    migrated = models.FpoRecord.__table__.to_metadata(metadata, name="fpo_records_upgrade")
+                    migrated.create(connection)
+                    columns = [column.name for column in models.FpoRecord.__table__.columns]
+                    names = ", ".join(columns)
+                    connection.exec_driver_sql(f"INSERT INTO fpo_records_upgrade ({names}) SELECT {names} FROM fpo_records")
+                    connection.exec_driver_sql("DROP TABLE fpo_records")
+                    connection.exec_driver_sql("ALTER TABLE fpo_records_upgrade RENAME TO fpo_records")
+                columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(verification_events)")}
+                for name, kind in (("previous_values", "JSON"), ("corrected_values", "JSON"), ("evidence_checked", "BOOLEAN")):
+                    if name not in columns:
+                        connection.exec_driver_sql(f"ALTER TABLE verification_events ADD COLUMN {name} {kind}")
+        finally:
+            connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+    initialize(engine)
+    with engine.connect() as connection:
+        violations = connection.exec_driver_sql("PRAGMA foreign_key_check").all()
+        if violations:
+            raise RuntimeError(f"Foreign key check failed; backup: {backup}")
+    return backup
 
 
 def session_factory(engine):

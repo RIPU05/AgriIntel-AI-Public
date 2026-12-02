@@ -9,8 +9,8 @@ from zipfile import BadZipFile
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy import select
 
-from . import models, repository, schemas
-from .database import initialize, make_engine, session_factory
+from . import models, repository, review, schemas
+from .database import initialize, make_engine, needs_review_upgrade, session_factory
 
 MAX_CSV_XLSX_BYTES = 10 * 1024 * 1024
 MAX_PDF_BYTES = 20 * 1024 * 1024
@@ -70,6 +70,49 @@ def create_app(database_url: str | None = None) -> FastAPI:
     @app.get("/api/v1/statistics")
     def statistics(session=Depends(get_session)):
         return repository.statistics(session)
+
+    @app.get("/api/v1/review/queue", response_model=list[schemas.QueueItem])
+    def review_queue(district: str | None = None, review_status: str | None = None,
+                     limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
+                     session=Depends(get_session)):
+        legacy = needs_review_upgrade(engine)
+        records = session.scalars(review.queue_query(district=district,
+            review_status=review_status).limit(limit).offset(offset)).all()
+        result = []
+        for record in records:
+            events = review.history(session, record.id, legacy=legacy)
+            reason = (events[-1]["reason"] if legacy else events[-1].reason) if events else "; ".join(record.review_notes) or None
+            result.append({**schemas.RecordOut.model_validate(record).model_dump(), "review_reason": reason})
+        return result
+
+    @app.get("/api/v1/records/{record_id}/evidence", response_model=schemas.EvidenceOut)
+    def record_evidence(record_id: int, session=Depends(get_session)):
+        try:
+            record, source = review.evidence(session, record_id)
+        except review.ReviewError as exc:
+            raise HTTPException(exc.status_code, str(exc)) from exc
+        return {"record": record, "source": source}
+
+    @app.get("/api/v1/records/{record_id}/history", response_model=list[schemas.VerificationEventOut])
+    def record_history(record_id: int, session=Depends(get_session)):
+        try:
+            return review.history(session, record_id, legacy=needs_review_upgrade(engine))
+        except review.ReviewError as exc:
+            raise HTTPException(exc.status_code, str(exc)) from exc
+
+    @app.post("/api/v1/records/{record_id}/review", response_model=schemas.ReviewResult)
+    def record_review(record_id: int, request: schemas.ReviewRequest, session=Depends(get_session)):
+        if needs_review_upgrade(engine):
+            raise HTTPException(503, "Review schema upgrade required; run agriintel.review_migration")
+        corrections = (request.corrections.model_dump(exclude_unset=True) if request.corrections else None)
+        try:
+            record, event = review.perform_review(session, record_id=record_id,
+                action=request.action, reviewer=request.reviewer, reason=request.reason,
+                evidence_checked=request.evidence_checked, corrections=corrections)
+        except review.ReviewError as exc:
+            session.rollback()
+            raise HTTPException(exc.status_code, str(exc)) from exc
+        return {"record": record, "event": event}
 
     @app.get("/api/v1/imports", response_model=list[schemas.ImportOut])
     def imports(session=Depends(get_session)):

@@ -29,7 +29,6 @@ class FpoRecord(Base):
     __table_args__ = (
         UniqueConstraint("source_id", "claim_sha256"),
         CheckConstraint("review_status IN ('extracted','needs_review','human_verified','rejected')"),
-        CheckConstraint("review_status != 'human_verified'", name="no_unreviewed_verification"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"), nullable=False)
@@ -74,4 +73,7 @@ class VerificationEvent(Base):
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     previous_status: Mapped[str] = mapped_column(String(30), nullable=False)
     new_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    previous_values: Mapped[dict | None] = mapped_column(JSON)
+    corrected_values: Mapped[dict | None] = mapped_column(JSON)
+    evidence_checked: Mapped[bool | None] = mapped_column(Boolean)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
