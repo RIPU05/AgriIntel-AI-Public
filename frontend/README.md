@@ -26,6 +26,8 @@ Ingestion defaults to disabled. The Sources page exposes a two-step upload only 
 
 Reports shows real filtered historical row statistics. CSV and seven-sheet XLSX downloads work only on an explicitly enabled isolated report copy, after scope confirmation; genuine export is disabled while source redistribution rights remain unresolved. The fixed same-origin download route does not accept arbitrary backend URLs or paths. See [reporting workflow](../docs/reporting-workflow.md) for workbook structure, formula-injection handling, limits and restrictions.
 
+The evidence inspector includes an on-demand AI evidence-analysis panel. It is disabled for genuine research records. Only an explicitly marked synthetic database with a `synthetic_ai_` source can use the deterministic test provider; its output is labelled test output, not a live model result. The OpenAI Responses adapter exists but cannot make a paid call without separate external-processing and paid-call flags. See [AI architecture](../docs/ai-intelligence-architecture.md) and [evaluation methodology](../docs/ai-evaluation-methodology.md). Never put `OPENAI_API_KEY` in a `NEXT_PUBLIC_` variable.
+
 Methodology, Research Scope and About are complete public information pages. The scope table is an explicitly dated 3 December 2026 read-only local sample, not a live metric; refresh its source and status counts before reusing it as a later-period statement.
 
 `public/brand/` contains the approved-direction SVG reconstruction. The three locally packaged fonts are licensed under SIL OFL 1.1; redistribution notices are in `public/font-licenses/`. The approved raster references remain design references, not research imagery.

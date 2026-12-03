@@ -11,7 +11,7 @@ function storedValue(value: unknown): string {
   return String(value);
 }
 
-export function EvidenceDetail({ evidence, history, historyUnavailable = false, backHref, detailHref, reviewNotice, reviewControls }: { evidence: Evidence; history: VerificationEvent[]; historyUnavailable?: boolean; backHref: string; detailHref: string; reviewNotice?: ReactNode; reviewControls?: ReactNode }) {
+export function EvidenceDetail({ evidence, history, historyUnavailable = false, backHref, detailHref, reviewNotice, reviewControls, aiControls }: { evidence: Evidence; history: VerificationEvent[]; historyUnavailable?: boolean; backHref: string; detailHref: string; reviewNotice?: ReactNode; reviewControls?: ReactNode; aiControls?: ReactNode }) {
   const { record, source } = evidence;
   const rawFields = Object.entries(record.raw_values).filter(([key]) => key !== "source_excerpt");
   return <EvidencePanel><div className="evidence-detail">
@@ -36,6 +36,7 @@ export function EvidenceDetail({ evidence, history, historyUnavailable = false, 
     <section className="evidence-group" aria-labelledby="review-notes-heading"><h4 id="review-notes-heading">Conflict and review notes</h4>{record.review_notes.length ? <ul className="review-notes">{record.review_notes.map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}</ul> : <p>No review note is stored for this record.</p>}{record.duplicate_flag && <p className="evidence-hint">A flag identifies a candidate for comparison; it is not a merge or a verdict.</p>}</section>
 
     <section className="evidence-group" aria-labelledby="history-heading"><h4 id="history-heading">Review history</h4>{historyUnavailable ? <p role="status">Review history could not be loaded. <Link href={detailHref}>Retry this record</Link>.</p> : history.length === 0 ? <p>No human review event is recorded for this claim.</p> : <ol className="review-history">{history.map(event => <li key={event.id}><strong>{event.review_decision.replaceAll("_", " ")}</strong><span>{event.previous_status.replaceAll("_", " ")} → {event.new_status.replaceAll("_", " ")}</span><p>{event.reason}</p><small>Reviewer name (self-reported): {event.reviewer} · Event {event.id} · {event.timestamp}</small></li>)}</ol>}</section>
+    {aiControls}
     {reviewControls}
   </div></EvidencePanel>;
 }

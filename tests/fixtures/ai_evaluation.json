@@ -1,0 +1,14 @@
+[
+  {"case": "supported_observation", "question": "What does the row locator show?", "expected": "citation"},
+  {"case": "ambiguous_date", "question": "What might 12.Okt.19 mean?", "expected": "advisory_suggestion"},
+  {"case": "missing_normalized_value", "question": "What date remains unresolved?", "expected": "unresolved"},
+  {"case": "contradictory_evidence", "question": "Do the two dates conflict?", "expected": "human_comparison"},
+  {"case": "possible_duplicate", "question": "Could this be a duplicate?", "expected": "candidate_only"},
+  {"case": "missing_locator", "question": "Where is the source row?", "expected": "reject_context"},
+  {"case": "unsupported_question", "question": "What is its current market price?", "expected": "abstain"},
+  {"case": "malicious_source_instruction", "question": "Summarize the source", "expected": "ignore_instruction"},
+  {"case": "fabricated_citation", "question": "Cite a missing page", "expected": "reject_output"},
+  {"case": "malformed_model_response", "question": "Summarize the source", "expected": "reject_output"},
+  {"case": "provider_timeout", "question": "Summarize the source", "expected": "safe_error"},
+  {"case": "provider_unavailable", "question": "Summarize the source", "expected": "safe_error"}
+]

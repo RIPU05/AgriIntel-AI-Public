@@ -110,6 +110,22 @@ export interface ExportReadiness {
   prerequisites: string[]; max_rows: number; formats: string[];
 }
 
+export interface AIReadiness {
+  enabled: boolean; state: "disabled" | "test_provider_available" | "openai_configured";
+  provider: "none" | "test" | "openai"; model: string | null;
+  data_context: "local_research" | "synthetic_fixture";
+  prerequisites: string[]; live_provider_verified: boolean;
+}
+export interface AIFact { id: string; label: string; value: string }
+export interface AIFinding { kind: "source_observation" | "interpretation" | "unresolved"; text: string; evidence_ids: string[] }
+export interface AISuggestion { field: "normalized_fpo_name" | "normalized_registration_date" | "district"; proposed_value: string; reason: string; evidence_ids: string[] }
+export interface AIAnalysisResponse {
+  provider: "test" | "openai"; model: string; test_output: boolean; record_id: number; source_id: string; facts: AIFact[];
+  analysis: { summary: string; observations: AIFinding[]; inconsistencies: AIFinding[]; unresolved_questions: AIFinding[];
+    suggestions: AISuggestion[]; limitations: string[]; human_review_steps: string[]; abstained: boolean };
+  usage_input_tokens: number | null; usage_output_tokens: number | null;
+}
+
 export interface ReportQuery { district?: string; review_status?: ReviewStatus; search?: string }
 
 export interface ReviewQueueQuery {
@@ -177,6 +193,20 @@ export const researchApi = {
   ingestionReadiness: (sourceId: string) => get<IngestionReadiness>("/api/v1/ingestion/readiness", { source_id: sourceId }),
   reportSummary: (query: ReportQuery = {}) => get<ReportSummary>("/api/v1/reports/summary", query),
   exportReadiness: () => get<ExportReadiness>("/api/v1/reports/readiness"),
+  aiReadiness: () => get<AIReadiness>("/api/v1/ai/readiness"),
+  analyzeEvidence: async (recordId: number, question: string): Promise<AIAnalysisResponse> => {
+    const url = new URL("/api/v1/ai/evidence-analysis", baseUrl());
+    let response: Response;
+    try { response = await fetch(url, { method: "POST", cache: "no-store",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ record_id: recordId, question }) }); }
+    catch { throw new ApiError(0, "The local AI service is unavailable."); }
+    if (!response.ok) {
+      const payload: unknown = await response.json().catch(() => null);
+      const detail = payload && typeof payload === "object" && "detail" in payload ? payload.detail : null;
+      throw new ApiError(response.status, typeof detail === "string" && detail.length <= 200 ? detail : `AI analysis request failed (${response.status}).`);
+    }
+    return await response.json() as AIAnalysisResponse;
+  },
   downloadReport: async (body: { format: "csv" | "xlsx"; confirmed: true } & ReportQuery): Promise<Response> => {
     const url = new URL("/api/v1/reports/export", baseUrl());
     let response: Response;

@@ -1,0 +1,22 @@
+# Evidence Intelligence — Milestone 11A
+
+This is an advisory, **synthetic-only** analysis slice. The genuine SFAC source's external-processing permission is unresolved. A copied genuine database is still restricted. No AI result writes a record, changes a normalized field, creates a review event or grants human verification.
+
+## Boundaries
+
+- [AI service](../backend/agriintel/ai/service.py) reads configuration and applies a 30-second per-record in-process cooldown. Default: disabled. A loopback client, explicit `AGRIINTEL_AI_ENABLED=true`, a configured provider/model and an `agriintel-ai-synthetic-*.sqlite3` database with `AGRIINTEL_AI_SYNTHETIC_DB=1` are required. The source ID must also begin `synthetic_ai_`. These checks prevent accidental use of a renamed genuine database copy with unchanged source IDs; they are not proof of rights or a security boundary against a privileged local operator.
+- `GET /api/v1/ai/readiness` reports configuration readiness, **not** a successful live provider check. `POST /api/v1/ai/evidence-analysis` accepts a record ID and a question of at most 200 characters. It retrieves the row server-side; no URL, file path, SQL or provider tools are accepted. The [Next route](../frontend/src/app/(workspace)/workspace/explore/fpos/%5BrecordId%5D/analysis/route.ts) also requires a local same-origin request.
+- [Evidence construction](../backend/agriintel/ai/evidence.py) sends only bounded synthetic facts: source identity/period, locator, raw and normalized names/dates, district, review status, duplicate flag and at most 900 characters of synthetic excerpt. The prompt separates governing instructions from JSON-encoded **untrusted** evidence. Input is bounded to 2,200 fact-value characters; output to 900 model tokens. No automatic analysis occurs on page load.
+- [Structured output](../backend/agriintel/ai/schemas.py) distinguishes source observations, interpretations, unresolved questions and advisory normalized-value suggestions. [Validation](../backend/agriintel/ai/validation.py) rejects missing or fabricated fact identifiers and suggestions in abstained output. Schema and identifier checks cannot prove the factual truth of a cited statement; a researcher must inspect the source and use the separate review workflow.
+
+## Provider and data controls
+
+The [provider adapter](../backend/agriintel/ai/provider.py) uses the official OpenAI Python SDK **3.60.0** with the Responses API, Pydantic Structured Outputs, a 15-second timeout, zero automatic retries, `store=False`, no model tools and configurable model `AGRIINTEL_AI_MODEL` (default `gpt-6-luna`). [OpenAI model documentation](https://developers.openai.com/api/docs/models/gpt-6-luna) lists Luna as a cost-efficient current model with Structured Outputs; the [Structured Outputs guide](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses) documents `responses.parse(..., text_format=...)`. The SDK version and call parameters were checked locally without making a model request.
+
+OpenAI mode additionally requires `AGRIINTEL_AI_EXTERNAL_PROCESSING_APPROVED=true`, `AGRIINTEL_AI_PAID_CALLS_APPROVED=true` and a backend-only `OPENAI_API_KEY`. **No paid call was authorized or executed in 11A.** The deterministic `test` provider returns explicitly labelled test output; it is not evidence of model reasoning quality.
+
+`store=False` avoids ordinary response application-state storage, but **does not guarantee zero retention**. OpenAI's [data-controls documentation](https://developers.openai.com/api/docs/guides/your-data) describes separate abuse-monitoring retention and account-level Zero Data Retention controls. Assess terms, processing location and organizational settings before any authorized external processing. Never place keys in Next.js or logs, and never send genuine SFAC material without a separate rights/privacy decision.
+
+## Limits
+
+Readiness cannot establish live availability without a provider request. The cooldown is process-local, not distributed. Citation identifiers can be checked mechanically, but semantic grounding, month interpretation, conflict resolution and source rights require human evaluation. The engine is not an autonomous agent, a general chat interface or a verification authority.

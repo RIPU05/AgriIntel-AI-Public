@@ -12,6 +12,11 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 
 from . import imports as source_registry, models, reporting, repository, review, schemas
+from .ai.evidence import EvidenceUnavailable
+from .ai.provider import ProviderFailure
+from .ai.schemas import AnalysisRequest, AnalysisResponse, Readiness
+from .ai.service import AIService
+from .ai.validation import InvalidAnalysis
 from .database import initialize, make_engine, needs_review_upgrade, session_factory
 
 MAX_CSV_XLSX_BYTES = 10 * 1024 * 1024
@@ -20,7 +25,9 @@ MAX_PDF_BYTES = 20 * 1024 * 1024
 
 def create_app(database_url: str | None = None, *, review_mode: str | None = None,
                ingestion_mode: str | None = None, export_mode: str | None = None,
-               allow_test_client: bool = False) -> FastAPI:
+               allow_test_client: bool = False, ai_provider=None, ai_enabled: bool | None = None) -> FastAPI:
+    if ai_provider is not None and not allow_test_client:
+        raise ValueError("AI provider injection is available only to isolated tests")
     engine = make_engine(database_url)
     sessions = session_factory(engine)
     mode = review_mode if review_mode is not None else os.getenv("AGRIINTEL_REVIEW_MODE", "read_only")
@@ -32,6 +39,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
         Path(engine.url.database or "").name.startswith("agriintel-ingestion-"))
     report_copy = (os.getenv("AGRIINTEL_EXPORT_TEST_COPY") == "1" and
         Path(engine.url.database or "").name.startswith("agriintel-report-"))
+    ai_service = AIService(engine.url.database, provider=ai_provider, enabled=ai_enabled)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -41,6 +49,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
 
     app = FastAPI(title="AgriIntel AI local research API", lifespan=lifespan)
     app.state.engine = engine
+    app.state.ai_service = ai_service
 
     @app.middleware("http")
     async def reject_unready_import_before_body(request: Request, call_next):
@@ -58,6 +67,28 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
     @app.get("/health")
     def health():
         return {"status": "ok"}
+
+    @app.get("/api/v1/ai/readiness", response_model=Readiness)
+    def ai_readiness(request: Request):
+        return ai_service.readiness(request.client.host if request.client else "",
+            allow_test_client=allow_test_client)
+
+    @app.post("/api/v1/ai/evidence-analysis", response_model=AnalysisResponse)
+    def ai_evidence_analysis(body: AnalysisRequest, request: Request, session=Depends(get_session)):
+        readiness = ai_service.readiness(request.client.host if request.client else "",
+            allow_test_client=allow_test_client)
+        if not readiness["enabled"]:
+            raise HTTPException(503, "AI analysis unavailable; inspect AI readiness")
+        try:
+            return ai_service.analyze(session, body)
+        except EvidenceUnavailable as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except InvalidAnalysis as exc:
+            raise HTTPException(502, str(exc)) from exc
+        except ProviderFailure as exc:
+            raise HTTPException(429 if "Wait before" in str(exc) else 503, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(502, "AI analysis failed without changing research data") from exc
 
     @app.get("/api/v1/sources", response_model=list[schemas.SourceOut])
     def sources(session=Depends(get_session)):
