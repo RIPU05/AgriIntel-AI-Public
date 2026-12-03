@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandLogo } from "./brand-logo";
+import { PublicNavLink } from "./public-nav-link";
 
 const publicItems = [
   { href: "/methodology", label: "The method" },
@@ -15,13 +16,13 @@ export function PublicHeader() {
         <BrandLogo />
         <span className="header-identity">Agricultural research / India</span>
         <nav className="public-nav" aria-label="Public navigation">
-          {publicItems.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}
-          <Link className="header-action" href="/workspace/explore">Explore the workspace <span aria-hidden="true">↗</span></Link>
+          {publicItems.map(({ href, label }) => <PublicNavLink key={href} href={href}>{label}</PublicNavLink>)}
+          <PublicNavLink className="header-action" href="/workspace/explore">Explore the workspace <span aria-hidden="true">↗</span></PublicNavLink>
         </nav>
         <details className="mobile-menu">
           <summary aria-label="Open navigation"><span>Menu</span><span aria-hidden="true">☰</span></summary>
           <nav aria-label="Mobile navigation">
-            {publicItems.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}
+            {publicItems.map(({ href, label }) => <PublicNavLink key={href} href={href}>{label}</PublicNavLink>)}
           </nav>
         </details>
       </div>
@@ -35,10 +36,10 @@ export function PublicFooter() {
       <div className="public-footer__main">
         <div><BrandLogo compact /><p>Source-backed research, with uncertainty kept visible.</p></div>
         <nav aria-label="Footer navigation">
-          <Link href="/methodology">Methodology</Link>
-          <Link href="/research-scope">Research scope</Link>
-          <Link href="/about">About</Link>
-          <Link href="/workspace/explore">Workspace</Link>
+          <PublicNavLink href="/methodology">Methodology</PublicNavLink>
+          <PublicNavLink href="/research-scope">Research scope</PublicNavLink>
+          <PublicNavLink href="/about">About</PublicNavLink>
+          <PublicNavLink href="/workspace/explore">Workspace</PublicNavLink>
         </nav>
         <p className="footer-boundary">Historical FPO research is the first local domain. AgriIntel AI is not a public live service, current FPO directory, or automatically verified platform.</p>
       </div>
