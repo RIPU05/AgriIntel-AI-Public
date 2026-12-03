@@ -8,7 +8,7 @@ export function BrandLogo({ tone = "light", compact = false, href = "/" }: Brand
   const src = tone === "dark" ? "/brand/logo-dark.svg" : "/brand/logo-primary.svg";
   return (
     <Link className={`brand-logo${compact ? " brand-logo--compact" : ""}`} href={href} aria-label="AgriIntel AI home">
-      <Image src={src} alt="AgriIntel AI" width={420} height={72} priority={href === "/"} unoptimized />
+      <Image src={src} alt="AgriIntel AI" width={370} height={72} priority={href === "/"} unoptimized />
     </Link>
   );
 }

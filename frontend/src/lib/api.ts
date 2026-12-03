@@ -64,7 +64,13 @@ export class ApiError extends Error {
 }
 
 function baseUrl(): string {
-  return process.env.AGRIINTEL_API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
+  if (typeof window !== "undefined") throw new Error("The research API client is server-only.");
+  const configured = process.env.AGRIINTEL_API_BASE_URL ?? "http://127.0.0.1:8000";
+  const url = new URL(configured);
+  if (url.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
+    throw new Error("The research API must be configured on loopback for this local workspace.");
+  }
+  return url.origin;
 }
 
 async function get<T>(path: string, params?: RecordQuery): Promise<T> {

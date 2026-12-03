@@ -20,12 +20,12 @@ export function StatusIndicator({ status }: { status: ReviewStatus }) {
   return <span className={`status-indicator status-indicator--${status}`}><span aria-hidden="true" className="status-indicator__shape" />{labels[status]}</span>;
 }
 
-export function SearchInput({ label = "Search records", name = "search", disabled = false }: { label?: string; name?: string; disabled?: boolean }) {
-  return <label className="field"><span>{label}</span><span className="search-control"><Search aria-hidden="true" size={18} /><input type="search" name={name} disabled={disabled} placeholder="Search historical FPO records" /></span></label>;
+export function SearchInput({ label = "Search records", name = "search", disabled = false, defaultValue = "", placeholder = "Search historical FPO records" }: { label?: string; name?: string; disabled?: boolean; defaultValue?: string; placeholder?: string }) {
+  return <label className="field"><span>{label}</span><span className="search-control"><Search aria-hidden="true" size={18} /><input type="search" name={name} disabled={disabled} defaultValue={defaultValue} placeholder={placeholder} maxLength={200} /></span></label>;
 }
 
-export function FilterSelect({ label, name, options, disabled = false }: { label: string; name: string; options: { value: string; label: string }[]; disabled?: boolean }) {
-  return <label className="field"><span>{label}</span><select name={name} disabled={disabled}>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>;
+export function FilterSelect({ label, name, options, disabled = false, defaultValue = "" }: { label: string; name: string; options: { value: string; label: string }[]; disabled?: boolean; defaultValue?: string }) {
+  return <label className="field"><span>{label}</span><select name={name} disabled={disabled} defaultValue={defaultValue}>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>;
 }
 
 export function DataTable({ columns, children }: { columns: string[]; children?: ReactNode }) {

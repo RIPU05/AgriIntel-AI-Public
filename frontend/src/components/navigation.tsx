@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { BrandLogo } from "./brand-logo";
 import { PublicNavLink } from "./public-nav-link";
+import { WorkspaceNavLink } from "./workspace-nav-link";
 
 const publicItems = [
   { href: "/methodology", label: "The method" },
@@ -60,11 +60,11 @@ export function WorkspaceNavigation() {
     <div className="workspace-nav-shell">
       <div className="workspace-nav-brand"><BrandLogo /><span>Research workspace / historical FPO records</span></div>
       <nav className="workspace-nav" aria-label="Research workspace">
-        {workspaceItems.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}
+        {workspaceItems.map(({ href, label }) => <WorkspaceNavLink key={href} href={href}>{label}</WorkspaceNavLink>)}
       </nav>
       <details className="workspace-mobile-menu">
         <summary>Sections <span aria-hidden="true">☰</span></summary>
-        <nav aria-label="Mobile workspace navigation">{workspaceItems.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}</nav>
+        <nav aria-label="Mobile workspace navigation">{workspaceItems.map(({ href, label }) => <WorkspaceNavLink key={href} href={href}>{label}</WorkspaceNavLink>)}</nav>
       </details>
     </div>
   );

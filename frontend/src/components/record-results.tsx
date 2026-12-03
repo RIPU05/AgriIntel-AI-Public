@@ -1,0 +1,20 @@
+import Link from "next/link";
+import { DataTable, EmptyState, ErrorState, StatusIndicator } from "@/components/foundation";
+import type { FpoRecord } from "@/lib/api";
+import { recordName, registrationDate, reported } from "@/lib/record-presentation";
+import { exploreHref, PAGE_SIZE, recordHref, type WorkspaceQuery } from "@/lib/workspace-query";
+
+function locator(record: FpoRecord): string { return `Page ${record.evidence_page} · row ${record.evidence_row}`; }
+
+export function RecordResults({ records, query, hasMore, selectedId, error }: { records: FpoRecord[]; query: WorkspaceQuery; hasMore: boolean; selectedId?: number; error?: string }) {
+  const filtered = Boolean(query.search || query.district || query.review_status);
+  return <section className="records-panel research-results" aria-labelledby="records-heading">
+    <div className="panel-bar"><h2 id="records-heading">FPO records <span>(historical)</span></h2></div>
+    <div className="results-summary" role="status">{error ? "Records unavailable" : `Showing ${records.length} ${records.length === 1 ? "record" : "records"} on this page${query.offset ? ` · starting after ${query.offset}` : ""}`}</div>
+    {error ? <div className="results-message"><ErrorState title={error}>No records have been substituted. Check the local FastAPI service, then retry.</ErrorState><Link className="retry-link" href={exploreHref(query)}>Retry records</Link></div>
+    : records.length === 0 ? <div className="results-message"><EmptyState title={query.offset > 0 ? "No records on this page" : filtered ? "No records match these filters" : "No records returned"}>{query.offset > 0 ? "The requested result page is empty; an earlier page may still contain records." : filtered ? "Try another normalized name, district or status. This does not mean no FPOs exist in that district." : "The local API returned no records. Check the selected database and source scope."}</EmptyState>{query.offset > 0 && <Link className="retry-link" href={exploreHref(query, Math.max(0, query.offset - PAGE_SIZE))}>Previous records</Link>}{filtered && <Link className="retry-link" href="/workspace/explore">Clear filters</Link>}</div>
+    : <><div className="desktop-records"><DataTable columns={["Producer organization", "District", "Registration date", "Source locator", "Review status"]}>{records.map(record => <tr key={record.id} className={record.id === selectedId ? "record-row record-row--selected" : "record-row"}><td><Link className="record-name-link" href={recordHref(record.id, query)} aria-current={record.id === selectedId ? "page" : undefined}>{recordName(record)}</Link></td><td>{reported(record.district)}</td><td>{record.normalized_registration_date ? <time dateTime={record.normalized_registration_date}>{registrationDate(record)}</time> : <span>{registrationDate(record)}</span>}{!record.normalized_registration_date && record.raw_registration_date && <small>Raw: {record.raw_registration_date}</small>}</td><td><span className="record-locator">{locator(record)}</span></td><td><StatusIndicator status={record.review_status} />{record.duplicate_flag && <small>Possible duplicate or conflict</small>}</td></tr>)}</DataTable></div>
+    <div className="mobile-records" aria-label="Historical FPO records">{records.map(record => <article key={record.id} className={record.id === selectedId ? "mobile-record mobile-record--selected" : "mobile-record"}><Link href={recordHref(record.id, query)} aria-current={record.id === selectedId ? "page" : undefined}><strong>{recordName(record)}</strong><span>District: {reported(record.district)}</span><StatusIndicator status={record.review_status} /><span>{locator(record)} · {registrationDate(record)}</span>{record.duplicate_flag && <span>Possible duplicate or conflict</span>}</Link></article>)}</div>
+    <nav className="record-pagination" aria-label="Result pages"><span>Page {Math.floor(query.offset / PAGE_SIZE) + 1}</span>{query.offset > 0 && <Link href={exploreHref(query, Math.max(0, query.offset - PAGE_SIZE))}>Previous records</Link>}{hasMore && <Link href={exploreHref(query, query.offset + PAGE_SIZE)}>Next records</Link>}</nav></>}
+  </section>;
+}

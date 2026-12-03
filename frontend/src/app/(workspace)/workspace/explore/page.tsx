@@ -1,7 +1,26 @@
-import { DataTable, EmptyState, EvidencePanel, FilterSelect, ScopeDisclosure, SearchInput } from "@/components/foundation";
+import { EmptyState, EvidencePanel, ScopeDisclosure } from "@/components/foundation";
+import { RecordResults } from "@/components/record-results";
+import { WorkspaceFilters } from "@/components/workspace-filters";
+import { FocusReturnedRecord } from "@/components/workspace-focus";
+import { ApiError, researchApi } from "@/lib/api";
+import { PAGE_SIZE, parseWorkspaceQuery, type RawSearchParams } from "@/lib/workspace-query";
 
 export const metadata = { title: "Explore historical FPO records" };
 
-export default function ExplorePage() {
-  return <main id="main" className="workspace-page content-container"><div className="workspace-intro"><span className="eyebrow"><span className="eyebrow-rule" />Research workspace — historical FPO research</span><h1>FPO records <em>(historical)</em></h1><p>Inspect source context, raw values and review state before using a claim.</p></div><ScopeDisclosure>Frontend foundation only. Live record search and evidence selection are not connected in this milestone; no demonstration records are presented as genuine data.</ScopeDisclosure><div className="workspace-filters"><SearchInput disabled /><FilterSelect label="District" name="district" disabled options={[{ value: "", label: "All districts" }]} /><FilterSelect label="Status" name="status" disabled options={[{ value: "", label: "All statuses" }]} /></div><div className="workspace-panels"><section className="records-panel" aria-labelledby="records-heading"><div className="panel-bar"><h2 id="records-heading">FPO records <span>(historical)</span></h2></div><div className="desktop-data-table"><DataTable columns={["Producer group", "District", "Evidence locator", "Status"]}><tr><td colSpan={4}><EmptyState title="Record exploration is being connected">The API client is in place; live search and filtering will arrive in a focused workspace milestone.</EmptyState></td></tr></DataTable></div><div className="mobile-data-empty"><EmptyState title="Record exploration is being connected">The API client is in place; live search and filtering will arrive in a focused workspace milestone.</EmptyState></div></section><EvidencePanel><EmptyState title="No record selected">Choose a source-backed record once the Explore interaction is connected. No document preview is available from the current API.</EmptyState></EvidencePanel></div></main>;
+export default async function ExplorePage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
+  const query = parseWorkspaceQuery(await searchParams);
+  const [recordResult, districtResult] = await Promise.allSettled([
+    researchApi.records({ ...query, limit: PAGE_SIZE + 1 }),
+    researchApi.districts(),
+  ]);
+  const returned = recordResult.status === "fulfilled" ? recordResult.value : [];
+  const records = returned.slice(0, PAGE_SIZE);
+  const districts = districtResult.status === "fulfilled" ? districtResult.value : [];
+  const failure = recordResult.status === "rejected" ? recordResult.reason : undefined;
+  const error = failure instanceof ApiError && failure.status === 0 ? "Local research API unavailable" : failure ? "Could not load historical records" : undefined;
+
+  return <main id="main" className="workspace-page content-container live-explore"><FocusReturnedRecord /><div className="workspace-intro"><span className="eyebrow"><span className="eyebrow-rule" />Research workspace / historical FPO research</span><h1>FPO records <em>(historical)</em></h1><p>Search real source-backed rows, then inspect the original evidence and review state before use.</p></div><ScopeDisclosure>These are selected historical source rows, not a current or comprehensive FPO directory. An extracted record has not been human verified.</ScopeDisclosure>
+    <WorkspaceFilters query={query} districts={districts} districtsUnavailable={districtResult.status === "rejected"} />
+    <div className={`workspace-panels workspace-panels--live${error ? " workspace-panels--error" : ""}`}><RecordResults records={records} query={query} hasMore={returned.length > PAGE_SIZE} error={error} />{!error && <div className="preview-inspector"><EvidencePanel><EmptyState title="Select a record">Open a result to inspect its source, raw and normalized values, uncertainty and review history. No PDF preview is available.</EmptyState></EvidencePanel></div>}</div>
+  </main>;
 }
