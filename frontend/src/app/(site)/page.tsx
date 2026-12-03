@@ -20,7 +20,7 @@ const workflow = [
 export default function HomePage() {
   return <main id="main" className="e3-home">
     <section className="e3-hero" aria-labelledby="home-title">
-      <AgriculturalHeroImage />
+      <AgriculturalHeroImage desktopSrc="/images/hero-desktop.webp" mobileSrc="/images/hero-mobile.webp" />
       <div className="e3-hero__content">
         <span className="e3-overline"><span className="e3-rule" />A historical FPO research workspace</span>
         <h1 id="home-title">Know where each<br className="e3-desktop-break" /> claim <em>came from.</em></h1>
