@@ -26,7 +26,7 @@ def client(tmp_path, monkeypatch):
         source_sha256=hashlib.sha256(PDF).hexdigest(), title="Synthetic review source")
     monkeypatch.setitem(imports.SOURCES, SOURCE_ID, source)
     app = create_app(f"sqlite:///{(tmp_path / 'review.sqlite3').as_posix()}",
-        review_mode="local", allow_test_client=True)
+        review_mode="local", ingestion_mode="local", allow_test_client=True)
     with TestClient(app) as test_client:
         result = upload(test_client)
         assert result.status_code == 201, result.text
@@ -188,7 +188,7 @@ def test_explicit_upgrade_preserves_legacy_rows(tmp_path, monkeypatch):
     monkeypatch.setitem(imports.SOURCES, SOURCE_ID, source)
     path = tmp_path / "legacy.sqlite3"
     url = f"sqlite:///{path.as_posix()}"
-    with TestClient(create_app(url)) as old_client:
+    with TestClient(create_app(url, ingestion_mode="local", allow_test_client=True)) as old_client:
         assert upload(old_client).status_code == 201
     with sqlite3.connect(path) as connection:
         connection.execute("PRAGMA foreign_keys=OFF")

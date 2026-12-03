@@ -53,6 +53,36 @@ class ImportOut(FromOrm):
     error_information: str | None
 
 
+class ImportSubmissionResult(ImportOut):
+    already_imported: bool
+
+
+class CatalogSource(BaseModel):
+    id: str
+    title: str
+    publisher: str
+    original_url: str
+    expected_pdf_sha256: str
+    access_method: str
+    publication_date: date | None
+    reference_period_notes: str
+    original_format: Literal["PDF"]
+    domain: Literal["Historical FPO records"]
+    extraction_support: Literal["reviewed_csv_xlsx_with_matched_pdf"]
+    input_formats: list[str]
+    district_parameter_supported: bool
+    limitations: list[str]
+
+
+class IngestionReadiness(BaseModel):
+    state: Literal["read_only", "migration_required", "local_ingestion_available"]
+    schema_compatible: bool
+    writes_enabled: bool
+    prerequisites: list[str]
+    data_context: Literal["local_research", "isolated_test_copy"]
+    source_supported: bool
+
+
 class Correction(BaseModel):
     normalized_fpo_name: str | None = Field(default=None, max_length=500)
     normalized_registration_date: date | None = None

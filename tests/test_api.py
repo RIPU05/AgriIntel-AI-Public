@@ -27,7 +27,8 @@ def client(tmp_path, monkeypatch):
     source = replace(next(iter(imports.SOURCES.values())), id=SOURCE_ID,
         source_sha256=hashlib.sha256(PDF).hexdigest(), title="Synthetic test source")
     monkeypatch.setitem(imports.SOURCES, SOURCE_ID, source)
-    app = create_app(f"sqlite:///{(tmp_path / 'test.sqlite3').as_posix()}")
+    app = create_app(f"sqlite:///{(tmp_path / 'test.sqlite3').as_posix()}",
+        ingestion_mode="local", allow_test_client=True)
     with TestClient(app) as test_client:
         yield test_client
 

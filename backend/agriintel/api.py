@@ -8,9 +8,10 @@ from tempfile import TemporaryDirectory
 from zipfile import BadZipFile
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
-from . import models, repository, review, schemas
+from . import imports as source_registry, models, repository, review, schemas
 from .database import initialize, make_engine, needs_review_upgrade, session_factory
 
 MAX_CSV_XLSX_BYTES = 10 * 1024 * 1024
@@ -18,12 +19,15 @@ MAX_PDF_BYTES = 20 * 1024 * 1024
 
 
 def create_app(database_url: str | None = None, *, review_mode: str | None = None,
-               allow_test_client: bool = False) -> FastAPI:
+               ingestion_mode: str | None = None, allow_test_client: bool = False) -> FastAPI:
     engine = make_engine(database_url)
     sessions = session_factory(engine)
     mode = review_mode if review_mode is not None else os.getenv("AGRIINTEL_REVIEW_MODE", "read_only")
+    import_mode = ingestion_mode if ingestion_mode is not None else os.getenv("AGRIINTEL_INGESTION_MODE", "read_only")
     test_copy = (os.getenv("AGRIINTEL_REVIEW_TEST_COPY") == "1" and
         Path(engine.url.database or "").name.startswith("agriintel-review-"))
+    ingestion_copy = (os.getenv("AGRIINTEL_INGESTION_TEST_COPY") == "1" and
+        Path(engine.url.database or "").name.startswith("agriintel-ingestion-"))
 
     @asynccontextmanager
     async def lifespan(app):
@@ -33,6 +37,15 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
 
     app = FastAPI(title="AgriIntel AI local research API", lifespan=lifespan)
     app.state.engine = engine
+
+    @app.middleware("http")
+    async def reject_unready_import_before_body(request: Request, call_next):
+        if request.method == "POST" and request.url.path == "/api/v1/imports":
+            client_host = request.client.host if request.client else ""
+            local_client = client_host in {"127.0.0.1", "::1"} or (allow_test_client and client_host == "testclient")
+            if import_mode != "local" or (not ingestion_copy and not allow_test_client) or not local_client or needs_review_upgrade(engine):
+                return JSONResponse({"detail": "Ingestion unavailable; inspect ingestion readiness"}, status_code=503)
+        return await call_next(request)
 
     def get_session():
         with sessions() as session:
@@ -45,6 +58,56 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
     @app.get("/api/v1/sources", response_model=list[schemas.SourceOut])
     def sources(session=Depends(get_session)):
         return session.scalars(select(models.Source).order_by(models.Source.id)).all()
+
+    def catalogue_entry(source):
+        return {"id": source.id, "title": source.title, "publisher": source.publisher,
+            "original_url": source.url, "expected_pdf_sha256": source.source_sha256,
+            "publication_date": source.publication_date, "access_method": source.access_method,
+            "reference_period_notes": source.reference_period_note, "original_format": "PDF",
+            "domain": "Historical FPO records",
+            "extraction_support": "reviewed_csv_xlsx_with_matched_pdf",
+            "input_formats": ["CSV", "XLSX"], "district_parameter_supported": False,
+            "limitations": ["Selected historical rows only; not a current directory",
+                "PDF reference/list-as-of date is not established",
+                "Import requires a matching PDF and a separately reviewed row file; no automatic web retrieval"]}
+
+    @app.get("/api/v1/source-catalogue", response_model=list[schemas.CatalogSource])
+    def source_catalogue():
+        return [catalogue_entry(source) for source in source_registry.SOURCES.values()]
+
+    @app.get("/api/v1/source-catalogue/{source_id}", response_model=schemas.CatalogSource)
+    def catalogue_source(source_id: str):
+        source = source_registry.SOURCES.get(source_id)
+        if source is None:
+            raise HTTPException(404, "Registered source not found")
+        return catalogue_entry(source)
+
+    def ingestion_readiness_state(request: Request, source_id: str | None):
+        schema_compatible = not needs_review_upgrade(engine)
+        client_host = request.client.host if request.client else ""
+        local_client = client_host in {"127.0.0.1", "::1"} or (allow_test_client and client_host == "testclient")
+        source_supported = source_id in source_registry.SOURCES
+        prerequisites = []
+        if not schema_compatible:
+            prerequisites.append("Database schema upgrade required")
+        if import_mode != "local":
+            prerequisites.append("Local ingestion mode not enabled")
+        if not ingestion_copy and not allow_test_client:
+            prerequisites.append("Isolated ingestion test copy required")
+        if not local_client:
+            prerequisites.append("Loopback client required")
+        if not source_supported:
+            prerequisites.append("Registered supported source required")
+        writes_enabled = not prerequisites
+        state = "migration_required" if not schema_compatible else "local_ingestion_available" if writes_enabled else "read_only"
+        return {"state": state, "schema_compatible": schema_compatible,
+            "writes_enabled": writes_enabled, "prerequisites": prerequisites,
+            "data_context": "isolated_test_copy" if ingestion_copy else "local_research",
+            "source_supported": source_supported}
+
+    @app.get("/api/v1/ingestion/readiness", response_model=schemas.IngestionReadiness)
+    def ingestion_readiness(request: Request, source_id: str | None = None):
+        return ingestion_readiness_state(request, source_id)
 
     @app.get("/api/v1/sources/{source_id}", response_model=schemas.SourceOut)
     def source(source_id: str, session=Depends(get_session)):
@@ -161,10 +224,17 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             raise HTTPException(404, "Import not found")
         return result
 
-    @app.post("/api/v1/imports", response_model=schemas.ImportOut, status_code=201)
-    async def upload_import(source_id: str = Form(...), retrieved_on: date = Form(...),
+    @app.post("/api/v1/imports", response_model=schemas.ImportSubmissionResult, status_code=201)
+    async def upload_import(http_request: Request, source_id: str = Form(...), retrieved_on: date = Form(...),
                             review_file: UploadFile = File(...), source_pdf: UploadFile = File(...),
                             session=Depends(get_session)):
+        supplied = await http_request.form()
+        if set(supplied) - {"source_id", "retrieved_on", "review_file", "source_pdf"}:
+            raise HTTPException(400, "Unsupported import parameter")
+        readiness = ingestion_readiness_state(http_request, source_id)
+        if not readiness["writes_enabled"]:
+            raise HTTPException(400 if not readiness["source_supported"] else 503,
+                "Unsupported source" if not readiness["source_supported"] else "Ingestion unavailable; inspect ingestion readiness")
         suffix = Path(review_file.filename or "").suffix.lower()
         if suffix not in {".csv", ".xlsx"} or Path(source_pdf.filename or "").suffix.lower() != ".pdf":
             raise HTTPException(400, "Expected CSV/XLSX review file and PDF source file")
@@ -174,15 +244,15 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             try:
                 await _save_limited(review_file, input_path, MAX_CSV_XLSX_BYTES)
                 await _save_limited(source_pdf, pdf_path, MAX_PDF_BYTES)
-                run, _ = repository.persist_import(session, source_id=source_id,
+                run, already_imported = repository.persist_import(session, source_id=source_id,
                     pdf_path=pdf_path, input_path=input_path, retrieved_on=retrieved_on)
             except (ValueError, UnicodeError, BadZipFile, StopIteration, KeyError) as exc:
                 session.rollback()
-                raise HTTPException(400, "Invalid import: " + str(exc)) from exc
+                raise HTTPException(400, "Import validation failed; check source fingerprint, file format and required columns") from exc
             except Exception:
                 session.rollback()
                 raise
-        return run
+        return {**schemas.ImportOut.model_validate(run).model_dump(), "already_imported": already_imported}
 
     return app
 

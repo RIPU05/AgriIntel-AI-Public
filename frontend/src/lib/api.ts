@@ -75,6 +75,28 @@ export interface VerificationEvent {
 
 export interface ReviewResult { record: FpoRecord; event: VerificationEvent }
 
+export interface CatalogSource {
+  id: string; title: string; publisher: string; original_url: string;
+  expected_pdf_sha256: string; access_method: string; publication_date: string | null;
+  reference_period_notes: string; original_format: "PDF"; domain: "Historical FPO records";
+  extraction_support: "reviewed_csv_xlsx_with_matched_pdf"; input_formats: string[];
+  district_parameter_supported: boolean; limitations: string[];
+}
+
+export interface ImportRun {
+  id: number; source_id: string; input_sha256: string; imported_at: string;
+  record_count: number; inserted_count: number; skipped_count: number;
+  error_information: string | null;
+}
+
+export interface ImportSubmissionResult extends ImportRun { already_imported: boolean }
+
+export interface IngestionReadiness {
+  state: "read_only" | "migration_required" | "local_ingestion_available";
+  schema_compatible: boolean; writes_enabled: boolean; prerequisites: string[];
+  data_context: "local_research" | "isolated_test_copy"; source_supported: boolean;
+}
+
 export interface ReviewQueueQuery {
   district?: string;
   review_status?: "extracted" | "needs_review";
@@ -107,7 +129,7 @@ function baseUrl(): string {
   return url.origin;
 }
 
-async function get<T>(path: string, params?: RecordQuery | ReviewQueueQuery): Promise<T> {
+async function get<T>(path: string, params?: RecordQuery | ReviewQueueQuery | { source_id: string }): Promise<T> {
   const url = new URL(path, baseUrl());
   if (params) {
     for (const [key, value] of Object.entries(params)) {
@@ -134,6 +156,22 @@ export const researchApi = {
   districts: () => get<string[]>("/api/v1/districts"),
   reviewReadiness: () => get<ReviewReadiness>("/api/v1/review/readiness"),
   reviewQueue: (query: ReviewQueueQuery = {}) => get<QueueItem[]>("/api/v1/review/queue", query),
+  sourceCatalogue: () => get<CatalogSource[]>("/api/v1/source-catalogue"),
+  catalogueSource: (id: string) => get<CatalogSource>(`/api/v1/source-catalogue/${encodeURIComponent(id)}`),
+  importHistory: () => get<ImportRun[]>("/api/v1/imports"),
+  ingestionReadiness: (sourceId: string) => get<IngestionReadiness>("/api/v1/ingestion/readiness", { source_id: sourceId }),
+  submitImport: async (body: FormData): Promise<ImportSubmissionResult> => {
+    const url = new URL("/api/v1/imports", baseUrl());
+    let response: Response;
+    try { response = await fetch(url, { method: "POST", cache: "no-store", body }); }
+    catch { throw new ApiError(0, "The local ingestion API is unavailable."); }
+    if (!response.ok) {
+      const payload: unknown = await response.json().catch(() => null);
+      const detail = payload && typeof payload === "object" && "detail" in payload ? payload.detail : null;
+      throw new ApiError(response.status, typeof detail === "string" && detail.length <= 200 ? detail : `Import API rejected this request (${response.status}).`);
+    }
+    return await response.json() as ImportSubmissionResult;
+  },
   submitReview: async (id: number, body: ReviewSubmission): Promise<ReviewResult> => {
     const url = new URL(`/api/v1/records/${encodeURIComponent(id)}/review`, baseUrl());
     let response: Response;

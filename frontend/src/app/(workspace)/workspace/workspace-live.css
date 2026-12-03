@@ -132,3 +132,46 @@
 .detail-page--review .detail-inspector { max-width: 1050px; }
 @media (max-width: 900px) { .review-queue .desktop-records { display: none; } .review-queue .mobile-records { display: block; } .review-filters { grid-template-columns: 1fr 1fr; } .review-filters .filter-submit, .review-filters .filter-clear { grid-column: auto; } }
 @media (max-width: 600px) { .review-filters { grid-template-columns: 1fr; } .review-filter-disclosure summary { min-height: 44px; } .review-decision__form { padding: 14px; } .review-confirm > div > button { flex: 1 1 100%; } }
+.sources-page .workspace-intro { padding-bottom: 15px; }
+.source-section { margin-top: 31px; }
+.sources-page .source-list { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.sources-page .source-entry { min-width: 0; }
+.source-section__head { margin-bottom: 17px; }
+.source-section__head > span { font: 600 10px "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--sage-ink); }
+.source-section__head h2 { margin: 5px 0; font: 500 clamp(29px, 2.6vw, 39px)/1.2 "Source Serif 4", Georgia, serif; }
+.source-section__head p { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.source-entry__body { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, .7fr); gap: 34px; min-width: 0; }
+.source-entry__body > div { min-width: 0; }
+.source-entry h3 { max-width: 880px; margin: 10px 0 5px; font: 600 clamp(26px, 2.5vw, 36px)/1.17 "Source Serif 4", Georgia, serif; }
+.source-entry .evidence-fields > div { grid-template-columns: 175px minmax(0,1fr); }
+.source-entry .evidence-fields code { overflow-wrap: anywhere; }
+.source-limitations { margin: 15px 0 0; padding-left: 18px; color: var(--text-secondary); font-size: 12px; }
+.source-operation { align-self: start; background: #edf2e9; border-left: 3px solid var(--sage-ink); padding: 18px; }
+.source-operation h4, .source-history h4 { margin: 0 0 8px; font: 700 12px "IBM Plex Mono", monospace; text-transform: uppercase; }
+.source-operation > p { margin: 0; font-size: 12px; }
+.source-operation .source-ready { color: #24533c; font-weight: 700; }
+.source-import { margin-top: 19px; border-top: 1px solid var(--line); padding-top: 18px; }
+.source-import h5 { margin: 0 0 7px; font: 600 22px "Source Serif 4", Georgia, serif; }
+.source-import p { font-size: 12px; }
+.source-import form { display: grid; gap: 12px; }
+.source-import form > label { display: grid; gap: 5px; font-size: 12px; font-weight: 700; }
+.source-import input { width: 100%; min-width: 0; padding: 9px; background: white; border: 1px solid #82968a; border-radius: var(--radius-control); font-size: 13px; }
+.source-import input[type="date"] { min-height: 44px; }
+.source-import .review-confirm { display: flex; flex-wrap: wrap; gap: 8px; }
+.source-import .review-confirm strong, .source-import .review-confirm p { flex-basis: 100%; margin: 0; }
+.source-import-success { max-width: none; padding: 13px; background: #e2efe6; border-left: 3px solid #2d6950; font-size: 13px; }
+.source-history { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 18px; }
+.source-history__scroll { max-width: 100%; overflow-x: auto; }
+.source-history table { width: 100%; border-collapse: collapse; min-width: 630px; font-size: 12px; }
+.source-history th, .source-history td { padding: 8px; text-align: left; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.source-history th { background: #f0f3ed; }
+.source-history td:nth-child(3), .source-history td:nth-child(4), .source-history td:nth-child(5) { font-variant-numeric: tabular-nums; }
+.source-history__note { margin: 12px 0 0; color: var(--text-secondary); font-size: 11px; }
+.source-leads { border-top: 1px solid var(--line); padding-bottom: 50px; }
+.source-leads ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.source-leads li { display: grid; gap: 4px; background: #fffefa; padding: 15px; font-size: 12px; }
+.source-leads li strong { font-size: 13px; }
+.source-leads li span { color: var(--text-secondary); }
+.source-leads > p { font-size: 12px; }
+@media (max-width: 900px) { .source-entry__body { grid-template-columns: 1fr; gap: 17px; } }
+@media (max-width: 600px) { .source-entry .evidence-fields > div { grid-template-columns: 1fr; } .source-leads ul { grid-template-columns: 1fr; } .source-entry h3 { font-size: 27px; } }
