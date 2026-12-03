@@ -60,11 +60,25 @@ class Correction(BaseModel):
 
 
 class ReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     action: Literal["request_review", "correct", "approve", "reject", "resolve_duplicate"]
     reviewer: str = Field(min_length=1, max_length=200)
     reason: str = Field(min_length=1, max_length=2000)
     evidence_checked: bool
+    expected_status: Literal["extracted", "needs_review", "human_verified", "rejected"]
+    expected_updated_at: datetime
     corrections: Correction | None = None
+
+
+class ReviewReadiness(BaseModel):
+    state: Literal["read_only", "migration_required", "local_review_available"]
+    schema_compatible: bool
+    writes_enabled: bool
+    prerequisites: list[str]
+    reviewer_identity: Literal["self_reported"]
+    data_context: Literal["local_research", "isolated_test_copy"]
+    actions_by_status: dict[str, list[str]]
+    transitions: dict[str, dict[str, str]]
 
 
 class VerificationEventOut(FromOrm):

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { EvidencePanel, StatusIndicator } from "@/components/foundation";
 import type { Evidence, VerificationEvent } from "@/lib/api";
 import { dateLabel, recordName, reported } from "@/lib/record-presentation";
@@ -10,7 +11,7 @@ function storedValue(value: unknown): string {
   return String(value);
 }
 
-export function EvidenceDetail({ evidence, history, historyUnavailable = false, backHref, detailHref }: { evidence: Evidence; history: VerificationEvent[]; historyUnavailable?: boolean; backHref: string; detailHref: string }) {
+export function EvidenceDetail({ evidence, history, historyUnavailable = false, backHref, detailHref, reviewNotice, reviewControls }: { evidence: Evidence; history: VerificationEvent[]; historyUnavailable?: boolean; backHref: string; detailHref: string; reviewNotice?: ReactNode; reviewControls?: ReactNode }) {
   const { record, source } = evidence;
   const rawFields = Object.entries(record.raw_values).filter(([key]) => key !== "source_excerpt");
   return <EvidencePanel><div className="evidence-detail">
@@ -20,7 +21,9 @@ export function EvidenceDetail({ evidence, history, historyUnavailable = false, 
     <h3 id="selected-record-heading" tabIndex={-1}>{recordName(record)}</h3>
     <p className="evidence-detail__district">District on record: {reported(record.district)}</p>
     <div className="evidence-detail__status"><StatusIndicator status={record.review_status} />{record.duplicate_flag && <span className="conflict-label">Possible duplicate or conflicting claim — not resolved</span>}</div>
+    {record.raw_registration_date && !record.normalized_registration_date && <p className="unresolved-banner">Unresolved registration date: the source prints <strong>{record.raw_registration_date}</strong>, but no normalized date is available. Approval is blocked until reviewed.</p>}
     <p className="evidence-detail__boundary">A historical source listing does not establish current operation. “Extracted” does not mean human verified.</p>
+    {reviewNotice}
 
     <section className="evidence-group" aria-labelledby="source-identity-heading"><h4 id="source-identity-heading">Source identity and locator</h4><dl className="evidence-fields"><div><dt>Title</dt><dd>{source.title}</dd></div><div><dt>Publisher</dt><dd>{source.publisher}</dd></div><div><dt>Locator</dt><dd>PDF page {record.evidence_page}, row {record.evidence_row}</dd></div><div><dt>Source period</dt><dd>{reported(source.reference_period_notes, "Reference period not reported")}</dd></div></dl></section>
 
@@ -33,5 +36,6 @@ export function EvidenceDetail({ evidence, history, historyUnavailable = false, 
     <section className="evidence-group" aria-labelledby="review-notes-heading"><h4 id="review-notes-heading">Conflict and review notes</h4>{record.review_notes.length ? <ul className="review-notes">{record.review_notes.map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}</ul> : <p>No review note is stored for this record.</p>}{record.duplicate_flag && <p className="evidence-hint">A flag identifies a candidate for comparison; it is not a merge or a verdict.</p>}</section>
 
     <section className="evidence-group" aria-labelledby="history-heading"><h4 id="history-heading">Review history</h4>{historyUnavailable ? <p role="status">Review history could not be loaded. <Link href={detailHref}>Retry this record</Link>.</p> : history.length === 0 ? <p>No human review event is recorded for this claim.</p> : <ol className="review-history">{history.map(event => <li key={event.id}><strong>{event.review_decision.replaceAll("_", " ")}</strong><span>{event.previous_status.replaceAll("_", " ")} → {event.new_status.replaceAll("_", " ")}</span><p>{event.reason}</p><small>Reviewer name (self-reported): {event.reviewer} · Event {event.id} · {event.timestamp}</small></li>)}</ol>}</section>
+    {reviewControls}
   </div></EvidencePanel>;
 }

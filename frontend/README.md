@@ -1,6 +1,6 @@
 # AgriIntel frontend
 
-Next.js App Router site and local read-only research workspace for historical FPO records. The workspace uses server-rendered GET requests through `src/lib/api.ts`; it does not proxy arbitrary URLs or expose local database configuration to the browser.
+Next.js App Router site and local research workspace for historical FPO records. Read-only data uses server-rendered GET requests through `src/lib/api.ts`. Review decisions use a guarded same-origin server action and a fixed-path API POST; no arbitrary URL proxy or database configuration is exposed to the browser.
 
 ```powershell
 & .\.venv\Scripts\python.exe -m uvicorn agriintel.api:app --app-dir backend --host 127.0.0.1 --port 8000 --no-access-log
@@ -16,7 +16,9 @@ npm.cmd run dev -- --hostname 127.0.0.1
 
 The local preview is `http://127.0.0.1:3000/`; FastAPI runs on `http://127.0.0.1:8000/`. Copy `.env.example` to `.env.local` only if the loopback API uses a different address. Do not put secrets or database paths in `NEXT_PUBLIC_` variables.
 
-Public routes: `/`, `/methodology`, `/research-scope`, `/about`. Workspace routes: `/workspace/explore`, `/workspace/explore/fpos/[recordId]`, `/workspace/sources`, `/workspace/review`, `/workspace/reports`. Explore and Sources read genuine local API data. Review and Reports continue to state capability boundaries; no approval, PDF preview or workspace export is enabled.
+Public routes: `/`, `/methodology`, `/research-scope`, `/about`. Workspace routes: `/workspace/explore`, `/workspace/explore/fpos/[recordId]`, `/workspace/sources`, `/workspace/review`, `/workspace/reports`. Explore and Sources read genuine local API data. Review displays a genuine API-backed queue and evidence/history, but the normal genuine-database preview remains read-only. Reports is still unavailable; there is no PDF preview or workspace export.
+
+The review page reads `GET /api/v1/review/readiness` and fails closed if the API is unavailable, the schema needs migration or local review is not enabled. Deliberate two-step review controls appear **only for an explicitly enabled isolated migrated test copy**, never for the genuine database. Reviewer names are self-reported, not authenticated; test-copy decisions are not genuine research verification. Status, selected record and queue filters stay in the URL. The mutation boundary checks origin, current status/timestamp and backend-permitted action, then relies on the backend for final validation and atomic history. See [verification workflow](../docs/verification-workflow.md) for copy/migration prerequisites and genuine-review blockers.
 
 Explore searches the **normalized FPO name** only, with district and review-status filters. URL parameters retain filter and selected-record context. The records API returns a paginated array without a total-count field, so the UI shows only the page count and uses one-record lookahead for Next/Previous links. The sources API lists persisted sources, not all registered sources, and has no source-filtered record total.
 

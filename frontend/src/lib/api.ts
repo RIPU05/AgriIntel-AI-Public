@@ -1,4 +1,4 @@
-/** Read-only typed boundary for the existing local FastAPI v1 contract. */
+/** Typed server-only boundary for the local FastAPI v1 contract. */
 export type ReviewStatus = "extracted" | "needs_review" | "human_verified" | "rejected";
 
 export interface Source {
@@ -34,6 +34,31 @@ export interface FpoRecord {
 
 export interface Evidence { record: FpoRecord; source: Source }
 
+export interface QueueItem extends FpoRecord { review_reason: string | null }
+
+export type ReviewAction = "request_review" | "correct" | "approve" | "reject" | "resolve_duplicate";
+
+export interface ReviewReadiness {
+  state: "read_only" | "migration_required" | "local_review_available";
+  schema_compatible: boolean;
+  writes_enabled: boolean;
+  prerequisites: string[];
+  reviewer_identity: "self_reported";
+  data_context: "local_research" | "isolated_test_copy";
+  actions_by_status: Record<ReviewStatus, ReviewAction[]>;
+  transitions: Record<ReviewAction, Partial<Record<ReviewStatus, ReviewStatus>>>;
+}
+
+export interface ReviewSubmission {
+  action: ReviewAction;
+  reviewer: string;
+  reason: string;
+  evidence_checked: boolean;
+  expected_status: ReviewStatus;
+  expected_updated_at: string;
+  corrections?: Partial<Pick<FpoRecord, "normalized_fpo_name" | "normalized_registration_date" | "district">>;
+}
+
 export interface VerificationEvent {
   id: number;
   record_id: number;
@@ -46,6 +71,15 @@ export interface VerificationEvent {
   corrected_values: Record<string, unknown> | null;
   evidence_checked: boolean | null;
   timestamp: string;
+}
+
+export interface ReviewResult { record: FpoRecord; event: VerificationEvent }
+
+export interface ReviewQueueQuery {
+  district?: string;
+  review_status?: "extracted" | "needs_review";
+  limit?: number;
+  offset?: number;
 }
 
 export interface RecordQuery {
@@ -73,7 +107,7 @@ function baseUrl(): string {
   return url.origin;
 }
 
-async function get<T>(path: string, params?: RecordQuery): Promise<T> {
+async function get<T>(path: string, params?: RecordQuery | ReviewQueueQuery): Promise<T> {
   const url = new URL(path, baseUrl());
   if (params) {
     for (const [key, value] of Object.entries(params)) {
@@ -98,4 +132,24 @@ export const researchApi = {
   sources: () => get<Source[]>("/api/v1/sources"),
   source: (id: string) => get<Source>(`/api/v1/sources/${encodeURIComponent(id)}`),
   districts: () => get<string[]>("/api/v1/districts"),
+  reviewReadiness: () => get<ReviewReadiness>("/api/v1/review/readiness"),
+  reviewQueue: (query: ReviewQueueQuery = {}) => get<QueueItem[]>("/api/v1/review/queue", query),
+  submitReview: async (id: number, body: ReviewSubmission): Promise<ReviewResult> => {
+    const url = new URL(`/api/v1/records/${encodeURIComponent(id)}/review`, baseUrl());
+    let response: Response;
+    try {
+      response = await fetch(url, { method: "POST", cache: "no-store",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    } catch {
+      throw new ApiError(0, "The local review API is unavailable.");
+    }
+    if (!response.ok) {
+      const payload: unknown = await response.json().catch(() => null);
+      const detail = payload && typeof payload === "object" && "detail" in payload ? payload.detail : null;
+      const message = typeof detail === "string" && detail.length <= 200
+        ? detail : `Review API rejected this decision (${response.status}).`;
+      throw new ApiError(response.status, message);
+    }
+    return await response.json() as ReviewResult;
+  },
 };

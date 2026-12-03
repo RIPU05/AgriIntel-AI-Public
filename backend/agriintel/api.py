@@ -2,11 +2,12 @@
 
 from contextlib import asynccontextmanager
 from datetime import date
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from sqlalchemy import select
 
 from . import models, repository, review, schemas
@@ -16,9 +17,13 @@ MAX_CSV_XLSX_BYTES = 10 * 1024 * 1024
 MAX_PDF_BYTES = 20 * 1024 * 1024
 
 
-def create_app(database_url: str | None = None) -> FastAPI:
+def create_app(database_url: str | None = None, *, review_mode: str | None = None,
+               allow_test_client: bool = False) -> FastAPI:
     engine = make_engine(database_url)
     sessions = session_factory(engine)
+    mode = review_mode if review_mode is not None else os.getenv("AGRIINTEL_REVIEW_MODE", "read_only")
+    test_copy = (os.getenv("AGRIINTEL_REVIEW_TEST_COPY") == "1" and
+        Path(engine.url.database or "").name.startswith("agriintel-review-"))
 
     @asynccontextmanager
     async def lifespan(app):
@@ -71,6 +76,33 @@ def create_app(database_url: str | None = None) -> FastAPI:
     def statistics(session=Depends(get_session)):
         return repository.statistics(session)
 
+    def review_readiness_state(request: Request):
+        schema_compatible = not needs_review_upgrade(engine)
+        client_host = request.client.host if request.client else ""
+        local_client = client_host in {"127.0.0.1", "::1"} or (allow_test_client and client_host == "testclient")
+        prerequisites = []
+        if not schema_compatible:
+            prerequisites.append("Review schema upgrade required")
+        if mode != "local":
+            prerequisites.append("Local review mode not enabled")
+        if not test_copy and not allow_test_client:
+            prerequisites.append("Isolated test copy required")
+        if not local_client:
+            prerequisites.append("Loopback client required")
+        writes_enabled = not prerequisites
+        state = "migration_required" if not schema_compatible else "local_review_available" if writes_enabled else "read_only"
+        actions_by_status = {status: [action for action, transitions in review.TRANSITIONS.items()
+            if status in transitions] for status in ("extracted", "needs_review", "human_verified", "rejected")}
+        return {"state": state, "schema_compatible": schema_compatible,
+            "writes_enabled": writes_enabled, "prerequisites": prerequisites,
+            "reviewer_identity": "self_reported",
+            "data_context": "isolated_test_copy" if test_copy else "local_research",
+            "actions_by_status": actions_by_status, "transitions": review.TRANSITIONS}
+
+    @app.get("/api/v1/review/readiness", response_model=schemas.ReviewReadiness)
+    def review_readiness(request: Request):
+        return review_readiness_state(request)
+
     @app.get("/api/v1/review/queue", response_model=list[schemas.QueueItem])
     def review_queue(district: str | None = None, review_status: str | None = None,
                      limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
@@ -101,14 +133,18 @@ def create_app(database_url: str | None = None) -> FastAPI:
             raise HTTPException(exc.status_code, str(exc)) from exc
 
     @app.post("/api/v1/records/{record_id}/review", response_model=schemas.ReviewResult)
-    def record_review(record_id: int, request: schemas.ReviewRequest, session=Depends(get_session)):
-        if needs_review_upgrade(engine):
-            raise HTTPException(503, "Review schema upgrade required; run agriintel.review_migration")
+    def record_review(record_id: int, request: schemas.ReviewRequest, http_request: Request,
+                      session=Depends(get_session)):
+        readiness = review_readiness_state(http_request)
+        if not readiness["writes_enabled"]:
+            raise HTTPException(503, "Review writes unavailable; inspect review readiness")
         corrections = (request.corrections.model_dump(exclude_unset=True) if request.corrections else None)
         try:
             record, event = review.perform_review(session, record_id=record_id,
                 action=request.action, reviewer=request.reviewer, reason=request.reason,
-                evidence_checked=request.evidence_checked, corrections=corrections)
+                evidence_checked=request.evidence_checked, corrections=corrections,
+                expected_status=request.expected_status,
+                expected_updated_at=request.expected_updated_at)
         except review.ReviewError as exc:
             session.rollback()
             raise HTTPException(exc.status_code, str(exc)) from exc

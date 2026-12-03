@@ -1,5 +1,7 @@
 """Human review state machine and evidence-preserving decisions."""
 
+from datetime import timedelta, timezone
+
 from sqlalchemy import select
 
 from . import models
@@ -56,14 +58,23 @@ def queue_query(*, district=None, review_status=None):
     return query.order_by(models.FpoRecord.id)
 
 
-def perform_review(session, *, record_id, action, reviewer, reason, evidence_checked, corrections=None):
-    if not reviewer or not reviewer.strip() or not reason or not reason.strip():
-        raise ReviewError(422, "Reviewer and reason are required")
+def _utc_naive(value):
+    return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
+
+
+def perform_review(session, *, record_id, action, reviewer, reason, evidence_checked,
+                   expected_status, expected_updated_at, corrections=None):
+    if not reviewer or not reviewer.strip() or not reason or len(reason.strip()) < 10:
+        raise ReviewError(422, "Reviewer and a meaningful reason of at least 10 characters are required")
     if action not in TRANSITIONS:
         raise ReviewError(422, "Unknown review action")
     with session.begin():
+        if session.bind.dialect.name == "sqlite":
+            session.connection().exec_driver_sql("BEGIN IMMEDIATE")
         record, source = evidence(session, record_id)
         previous_status = record.review_status
+        if previous_status != expected_status or _utc_naive(record.updated_at) != _utc_naive(expected_updated_at):
+            raise ReviewError(409, "Record changed; reload evidence before deciding")
         if previous_status not in TRANSITIONS[action]:
             raise ReviewError(409, f"Cannot {action} from {previous_status}")
         if action != "correct" and corrections is not None:
@@ -101,5 +112,10 @@ def perform_review(session, *, record_id, action, reviewer, reason, evidence_che
         session.add(event)
         session.flush()  # Approval trigger requires the event before status promotion.
         record.review_status = next_status
+        now = models.utc_now()
+        previous_update = _utc_naive(record.updated_at)
+        if _utc_naive(now) <= previous_update:
+            now = (previous_update + timedelta(microseconds=1)).replace(tzinfo=timezone.utc)
+        record.updated_at = now
         session.flush()
     return record, event

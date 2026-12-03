@@ -25,7 +25,8 @@ def client(tmp_path, monkeypatch):
     source = replace(next(iter(imports.SOURCES.values())), id=SOURCE_ID,
         source_sha256=hashlib.sha256(PDF).hexdigest(), title="Synthetic review source")
     monkeypatch.setitem(imports.SOURCES, SOURCE_ID, source)
-    app = create_app(f"sqlite:///{(tmp_path / 'review.sqlite3').as_posix()}")
+    app = create_app(f"sqlite:///{(tmp_path / 'review.sqlite3').as_posix()}",
+        review_mode="local", allow_test_client=True)
     with TestClient(app) as test_client:
         result = upload(test_client)
         assert result.status_code == 201, result.text
@@ -38,8 +39,10 @@ def upload(client, csv=CSV):
 
 
 def decision(client, record_id, action, **overrides):
+    record = client.get(f"/api/v1/records/{record_id}").json()
     body = {"action": action, "reviewer": "Synthetic Reviewer", "reason": "Checked synthetic evidence",
-            "evidence_checked": True}
+            "evidence_checked": True, "expected_status": record["review_status"],
+            "expected_updated_at": record["updated_at"]}
     body.update(overrides)
     return client.post(f"/api/v1/records/{record_id}/review", json=body)
 
@@ -90,6 +93,9 @@ def test_invalid_transitions_missing_inputs_and_evidence(client):
     assert decision(client, record_id, "approve", evidence_checked=False).status_code == 422
     assert decision(client, record_id, "approve", reviewer="  ").status_code == 422
     assert decision(client, record_id, "approve", reason=" ").status_code == 422
+    assert decision(client, record_id, "approve", reason="brief").status_code == 422
+    assert decision(client, record_id, "approve", expected_updated_at=None).status_code == 422
+    assert decision(client, record_id, "approve", unexpected_field="ignored").status_code == 422
     assert decision(client, record_id, "correct").status_code == 422
     assert decision(client, record_id, "correct", corrections={"normalized_fpo_name": None}).status_code == 200
     assert decision(client, record_id, "approve").status_code == 409
@@ -163,6 +169,19 @@ def test_review_transaction_rollback(client):
     assert client.get(f"/api/v1/records/{record_id}/history").json() == []
 
 
+def test_repeated_correction_is_rejected_as_stale(client):
+    record = client.get("/api/v1/records").json()[0]
+    body = {"action": "correct", "reviewer": "Synthetic Reviewer",
+            "reason": "Checked synthetic correction", "evidence_checked": True,
+            "corrections": {"normalized_fpo_name": "Corrected Synthetic A"},
+            "expected_status": record["review_status"],
+            "expected_updated_at": record["updated_at"]}
+    path = f"/api/v1/records/{record['id']}/review"
+    assert client.post(path, json=body).status_code == 200
+    assert client.post(path, json=body).status_code == 409
+    assert len(client.get(f"/api/v1/records/{record['id']}/history").json()) == 1
+
+
 def test_explicit_upgrade_preserves_legacy_rows(tmp_path, monkeypatch):
     source = replace(next(iter(imports.SOURCES.values())), id=SOURCE_ID,
         source_sha256=hashlib.sha256(PDF).hexdigest(), title="Synthetic review source")
@@ -190,6 +209,9 @@ def test_explicit_upgrade_preserves_legacy_rows(tmp_path, monkeypatch):
                     'extracted', 'needs_review', '2026-12-02 00:00:00')""")
         connection.commit()
     with TestClient(create_app(url)) as legacy_reader:
+        readiness = legacy_reader.get("/api/v1/review/readiness").json()
+        assert readiness["state"] == "migration_required"
+        assert readiness["writes_enabled"] is False
         assert len(legacy_reader.get("/api/v1/review/queue").json()) == 2
         legacy_events = legacy_reader.get("/api/v1/records/1/history").json()
         assert len(legacy_events) == 1
@@ -207,7 +229,7 @@ def test_explicit_upgrade_preserves_legacy_rows(tmp_path, monkeypatch):
         assert connection.exec_driver_sql("SELECT COUNT(*) FROM import_runs").scalar() == 1
         assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []
     engine.dispose()
-    with TestClient(create_app(url)) as upgraded:
+    with TestClient(create_app(url, review_mode="local", allow_test_client=True)) as upgraded:
         record_id = upgraded.get("/api/v1/records").json()[0]["id"]
         assert decision(upgraded, record_id, "approve").status_code == 200
         events = upgraded.get(f"/api/v1/records/{record_id}/history").json()
