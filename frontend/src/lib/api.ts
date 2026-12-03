@@ -97,6 +97,21 @@ export interface IngestionReadiness {
   data_context: "local_research" | "isolated_test_copy"; source_supported: boolean;
 }
 
+export interface ReportSummary {
+  record_rows: number; district_counts: Record<string, number>;
+  source_counts: Record<string, number>; review_status_counts: Record<string, number>;
+  unresolved_registration_dates: number; possible_duplicate_rows: number;
+  related_import_runs: number; domain: string; limitations: string[];
+}
+
+export interface ExportReadiness {
+  enabled: boolean; state: "read_only" | "local_export_available";
+  data_context: "local_research" | "isolated_test_copy";
+  prerequisites: string[]; max_rows: number; formats: string[];
+}
+
+export interface ReportQuery { district?: string; review_status?: ReviewStatus; search?: string }
+
 export interface ReviewQueueQuery {
   district?: string;
   review_status?: "extracted" | "needs_review";
@@ -129,7 +144,7 @@ function baseUrl(): string {
   return url.origin;
 }
 
-async function get<T>(path: string, params?: RecordQuery | ReviewQueueQuery | { source_id: string }): Promise<T> {
+async function get<T>(path: string, params?: RecordQuery | ReviewQueueQuery | ReportQuery | { source_id: string }): Promise<T> {
   const url = new URL(path, baseUrl());
   if (params) {
     for (const [key, value] of Object.entries(params)) {
@@ -160,6 +175,20 @@ export const researchApi = {
   catalogueSource: (id: string) => get<CatalogSource>(`/api/v1/source-catalogue/${encodeURIComponent(id)}`),
   importHistory: () => get<ImportRun[]>("/api/v1/imports"),
   ingestionReadiness: (sourceId: string) => get<IngestionReadiness>("/api/v1/ingestion/readiness", { source_id: sourceId }),
+  reportSummary: (query: ReportQuery = {}) => get<ReportSummary>("/api/v1/reports/summary", query),
+  exportReadiness: () => get<ExportReadiness>("/api/v1/reports/readiness"),
+  downloadReport: async (body: { format: "csv" | "xlsx"; confirmed: true } & ReportQuery): Promise<Response> => {
+    const url = new URL("/api/v1/reports/export", baseUrl());
+    let response: Response;
+    try { response = await fetch(url, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+    catch { throw new ApiError(0, "The local export API is unavailable."); }
+    if (!response.ok) {
+      const payload: unknown = await response.json().catch(() => null);
+      const detail = payload && typeof payload === "object" && "detail" in payload ? payload.detail : null;
+      throw new ApiError(response.status, typeof detail === "string" && detail.length <= 200 ? detail : `Export API rejected this request (${response.status}).`);
+    }
+    return response;
+  },
   submitImport: async (body: FormData): Promise<ImportSubmissionResult> => {
     const url = new URL("/api/v1/imports", baseUrl());
     let response: Response;

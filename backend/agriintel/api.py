@@ -1,17 +1,17 @@
 """Local versioned FastAPI application."""
 
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, datetime, timezone
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 
-from . import imports as source_registry, models, repository, review, schemas
+from . import imports as source_registry, models, reporting, repository, review, schemas
 from .database import initialize, make_engine, needs_review_upgrade, session_factory
 
 MAX_CSV_XLSX_BYTES = 10 * 1024 * 1024
@@ -19,15 +19,19 @@ MAX_PDF_BYTES = 20 * 1024 * 1024
 
 
 def create_app(database_url: str | None = None, *, review_mode: str | None = None,
-               ingestion_mode: str | None = None, allow_test_client: bool = False) -> FastAPI:
+               ingestion_mode: str | None = None, export_mode: str | None = None,
+               allow_test_client: bool = False) -> FastAPI:
     engine = make_engine(database_url)
     sessions = session_factory(engine)
     mode = review_mode if review_mode is not None else os.getenv("AGRIINTEL_REVIEW_MODE", "read_only")
     import_mode = ingestion_mode if ingestion_mode is not None else os.getenv("AGRIINTEL_INGESTION_MODE", "read_only")
+    report_mode = export_mode if export_mode is not None else os.getenv("AGRIINTEL_EXPORT_MODE", "read_only")
     test_copy = (os.getenv("AGRIINTEL_REVIEW_TEST_COPY") == "1" and
         Path(engine.url.database or "").name.startswith("agriintel-review-"))
     ingestion_copy = (os.getenv("AGRIINTEL_INGESTION_TEST_COPY") == "1" and
         Path(engine.url.database or "").name.startswith("agriintel-ingestion-"))
+    report_copy = (os.getenv("AGRIINTEL_EXPORT_TEST_COPY") == "1" and
+        Path(engine.url.database or "").name.startswith("agriintel-report-"))
 
     @asynccontextmanager
     async def lifespan(app):
@@ -138,6 +142,63 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
     @app.get("/api/v1/statistics")
     def statistics(session=Depends(get_session)):
         return repository.statistics(session)
+
+    def export_readiness_state(request: Request):
+        client_host = request.client.host if request.client else ""
+        local_client = client_host in {"127.0.0.1", "::1"} or (allow_test_client and client_host == "testclient")
+        prerequisites = []
+        if report_mode != "local":
+            prerequisites.append("Local export mode not enabled")
+        if not report_copy and not allow_test_client:
+            prerequisites.append("Isolated report test copy required")
+        if not local_client:
+            prerequisites.append("Loopback client required")
+        return {"enabled": not prerequisites,
+            "state": "local_export_available" if not prerequisites else "read_only",
+            "data_context": "isolated_test_copy" if report_copy else "local_research",
+            "prerequisites": prerequisites, "max_rows": reporting.MAX_EXPORT_ROWS,
+            "formats": ["csv", "xlsx"]}
+
+    @app.get("/api/v1/reports/readiness", response_model=schemas.ExportReadiness)
+    def report_readiness(request: Request):
+        return export_readiness_state(request)
+
+    @app.get("/api/v1/reports/summary", response_model=schemas.ReportSummary)
+    def report_summary(district: str | None = Query(None, max_length=200),
+                       review_status: schemas.ReviewStatusFilter | None = None,
+                       search: str | None = Query(None, max_length=200),
+                       session=Depends(get_session)):
+        try:
+            with session.begin():
+                if session.bind.dialect.name == "sqlite":
+                    session.connection().exec_driver_sql("BEGIN")
+                records, sources, runs, _ = reporting.snapshot(session, district=district,
+                    review_status=review_status, search=search)
+                return reporting.summary(records, sources, runs)
+        except OverflowError as exc:
+            raise HTTPException(413, str(exc)) from exc
+
+    @app.post("/api/v1/reports/export")
+    def report_export(body: schemas.ExportRequest, http_request: Request, session=Depends(get_session)):
+        if not export_readiness_state(http_request)["enabled"]:
+            raise HTTPException(503, "Local export unavailable; inspect export readiness")
+        try:
+            with session.begin():
+                if session.bind.dialect.name == "sqlite":
+                    session.connection().exec_driver_sql("BEGIN")
+                records, sources, runs, events = reporting.snapshot(session, district=body.district,
+                    review_status=body.review_status, search=body.search)
+                if not records:
+                    raise HTTPException(404, "No records match the export filters")
+                content = reporting.render_csv(records, sources) if body.format == "csv" else reporting.render_xlsx(
+                    records, sources, runs, events, filters=body.model_dump())
+        except OverflowError as exc:
+            raise HTTPException(413, str(exc)) from exc
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+        media = "text/csv; charset=utf-8" if body.format == "csv" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        return Response(content, media_type=media, headers={"Content-Disposition":
+            f'attachment; filename="agriintel-historical-fpo-{stamp}.{body.format}"',
+            "Cache-Control": "no-store"})
 
     def review_readiness_state(request: Request):
         schema_compatible = not needs_review_upgrade(engine)

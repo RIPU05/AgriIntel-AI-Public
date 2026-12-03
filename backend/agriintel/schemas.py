@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+ReviewStatusFilter = Literal["extracted", "needs_review", "human_verified", "rejected"]
+
 
 class FromOrm(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -81,6 +83,39 @@ class IngestionReadiness(BaseModel):
     prerequisites: list[str]
     data_context: Literal["local_research", "isolated_test_copy"]
     source_supported: bool
+
+
+class ReportFilters(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    district: str | None = Field(default=None, max_length=200)
+    review_status: ReviewStatusFilter | None = None
+    search: str | None = Field(default=None, max_length=200)
+
+
+class ExportRequest(ReportFilters):
+    format: Literal["csv", "xlsx"]
+    confirmed: Literal[True]
+
+
+class ReportSummary(BaseModel):
+    record_rows: int
+    district_counts: dict[str, int]
+    source_counts: dict[str, int]
+    review_status_counts: dict[str, int]
+    unresolved_registration_dates: int
+    possible_duplicate_rows: int
+    related_import_runs: int
+    domain: str
+    limitations: list[str]
+
+
+class ExportReadiness(BaseModel):
+    enabled: bool
+    state: Literal["read_only", "local_export_available"]
+    data_context: Literal["local_research", "isolated_test_copy"]
+    prerequisites: list[str]
+    max_rows: int
+    formats: list[str]
 
 
 class Correction(BaseModel):
