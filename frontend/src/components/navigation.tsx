@@ -38,8 +38,9 @@ export function PublicFooter() {
           <Link href="/methodology">Methodology</Link>
           <Link href="/research-scope">Research scope</Link>
           <Link href="/about">About</Link>
+          <Link href="/workspace/explore">Workspace</Link>
         </nav>
-        <p className="footer-boundary">Historical FPO research is the first local domain. AgriIntel AI is not a public live directory or an automatically verified service.</p>
+        <p className="footer-boundary">Historical FPO research is the first local domain. AgriIntel AI is not a public live service, current FPO directory, or automatically verified platform.</p>
       </div>
       <small>AgriIntel AI · Research prototype</small>
     </footer>
