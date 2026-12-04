@@ -2,6 +2,16 @@
 
 Public accessibility is not treated as a reuse grant.
 
+## Milestone 12D.4A infrastructure findings
+
+| Source | Publisher | Access | License/reuse finding | Privacy finding | Decision |
+|---|---|---|---|---|---|
+| NHB cold-storage baseline study | National Horticulture Board / Hansa Research Group | Official PDF acquired locally | Copyright is visible; no dataset-specific redistribution permission established | Survey aggregates and facility-study material; minimize any future row-level output | Historical local research only |
+| RSWC warehouse directory | Rajasthan State Warehousing Corporation | Official PDF acquired locally | Public access is not a reuse grant; no dataset-specific license found | Contains in-charge names, mobile numbers and email addresses | Do not expose contacts; rights/minimization required before extraction |
+| MoFPI cold-chain project list | Ministry of Food Processing Industries | Official PDF acquired locally | Public access verified; dataset-specific reuse permission not established | Project/entity names and locations; no personal contact fields used in findings | Local project research only |
+| CWC annual report URL | Central Warehousing Corporation | URL returned HTML application shell, not report bytes | No artifact-level rights review possible | Not assessed | Unavailable; no data used |
+| WDRA, AIF, OGD infrastructure leads | Government portals | Metadata/pages only | OGD portal states GODL-India for published datasets/resources subject to exclusions; no selected infrastructure resource identifier | Resource-specific privacy review pending | Leads only |
+
 | Source | Publisher | Access | License/reuse finding | Privacy finding | Decision |
 |---|---|---|---|---|---|
 | SFAC old programmes | Small Farmers’ Agri-Business Consortium | Official page and existing local PDF | Copyright notice visible; no dataset reuse license located | Detailed PDF contains address/contact columns | Local research only; redistribution and external AI unresolved |
