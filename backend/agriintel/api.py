@@ -14,6 +14,7 @@ from sqlalchemy import select
 from . import imports as source_registry, models, reporting, repository, review, schemas
 from .ai.evidence import EvidenceUnavailable
 from .ai.provider import ProviderFailure
+from .ai.research import ResearchQuery, ResearchQueryError, ResearchResponse, ResearchReadiness, answer as research_answer, readiness as research_readiness
 from .ai.schemas import AnalysisRequest, AnalysisResponse, Readiness
 from .ai.service import AIService
 from .ai.validation import InvalidAnalysis
@@ -89,6 +90,19 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             raise HTTPException(429 if "Wait before" in str(exc) else 503, str(exc)) from exc
         except Exception as exc:
             raise HTTPException(502, "AI analysis failed without changing research data") from exc
+
+    @app.get("/api/v1/ai/research/readiness", response_model=ResearchReadiness)
+    def ai_research_readiness():
+        return research_readiness()
+
+    @app.post("/api/v1/ai/research/query", response_model=ResearchResponse)
+    def ai_research_query(body: ResearchQuery, session=Depends(get_session)):
+        try:
+            return research_answer(session, body)
+        except ResearchQueryError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(502, "Research query failed without changing research data") from exc
 
     @app.get("/api/v1/sources", response_model=list[schemas.SourceOut])
     def sources(session=Depends(get_session)):

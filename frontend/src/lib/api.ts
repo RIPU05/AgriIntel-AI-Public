@@ -116,6 +116,16 @@ export interface AIReadiness {
   data_context: "local_research" | "synthetic_fixture";
   prerequisites: string[]; live_provider_verified: boolean;
 }
+export type ResearchIntent = "record_discovery" | "name_search" | "district_comparison" | "review_distribution" | "unresolved_values" | "source_provenance" | "potential_duplicates" | "dataset_limitations" | "evidence_inspection" | "research_gaps" | "unsupported";
+export interface ResearchReference { record_id: number; source_id: string; label: string; locator: string; }
+export interface ResearchFinding { kind: "observation" | "limitation" | "unresolved" | "recommendation"; text: string; references: ResearchReference[]; }
+export interface ResearchMetric { label: string; value: number; note: string | null; }
+export interface ResearchReadiness { enabled: boolean; response_mode: "deterministic_offline"; model_dependent_available: boolean; dataset_scope: string; capabilities: string[]; limitations: string[]; }
+export interface ResearchResponse {
+  question: string; intent: ResearchIntent; response_mode: "deterministic_offline" | "test_provider" | "live_model"; abstained: boolean;
+  answer_summary: string; findings: ResearchFinding[]; metrics: ResearchMetric[]; evidence_references: ResearchReference[];
+  unresolved_questions: string[]; limitations: string[]; suggested_followups: string[];
+}
 export interface AIFact { id: string; label: string; value: string }
 export interface AIFinding { kind: "source_observation" | "interpretation" | "unresolved"; text: string; evidence_ids: string[] }
 export interface AISuggestion { field: "normalized_fpo_name" | "normalized_registration_date" | "district"; proposed_value: string; reason: string; evidence_ids: string[] }
@@ -194,6 +204,19 @@ export const researchApi = {
   reportSummary: (query: ReportQuery = {}) => get<ReportSummary>("/api/v1/reports/summary", query),
   exportReadiness: () => get<ExportReadiness>("/api/v1/reports/readiness"),
   aiReadiness: () => get<AIReadiness>("/api/v1/ai/readiness"),
+  researchReadiness: () => get<ResearchReadiness>("/api/v1/ai/research/readiness"),
+  researchQuery: async (body: { question: string; district?: string; search?: string; review_status?: ReviewStatus; limit?: number }): Promise<ResearchResponse> => {
+    const url = new URL("/api/v1/ai/research/query", baseUrl());
+    let response: Response;
+    try { response = await fetch(url, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+    catch { throw new ApiError(0, "The local research API is unavailable."); }
+    if (!response.ok) {
+      const payload: unknown = await response.json().catch(() => null);
+      const detail = payload && typeof payload === "object" && "detail" in payload ? payload.detail : null;
+      throw new ApiError(response.status, typeof detail === "string" && detail.length <= 300 ? detail : `Research query failed (${response.status}).`);
+    }
+    return await response.json() as ResearchResponse;
+  },
   analyzeEvidence: async (recordId: number, question: string): Promise<AIAnalysisResponse> => {
     const url = new URL("/api/v1/ai/evidence-analysis", baseUrl());
     let response: Response;

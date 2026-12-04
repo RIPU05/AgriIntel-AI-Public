@@ -20,3 +20,9 @@ OpenAI mode additionally requires `AGRIINTEL_AI_EXTERNAL_PROCESSING_APPROVED=tru
 ## Limits
 
 Readiness cannot establish live availability without a provider request. The cooldown is process-local, not distributed. Citation identifiers can be checked mechanically, but semantic grounding, month interpretation, conflict resolution and source rights require human evaluation. The engine is not an autonomous agent, a general chat interface or a verification authority.
+
+## Ask AgriIntel research assistant — Milestone 11B
+
+Ask AgriIntel is a deterministic, read-only query layer over the existing repository. Its API accepts bounded questions plus optional district, FPO-name and limit filters, classifies requests into fixed intents, and executes predefined SQLAlchemy query shapes only. It does not accept arbitrary SQL, URLs, file paths, source excerpts, tools or model instructions.
+
+Supported intents cover record discovery, name search, district comparison, review distribution, unresolved values, source provenance, duplicate/conflict review, evidence inspection, limitations and research gaps. Unsupported domains such as prices, yields and current operating status abstain with a boundary explanation. Responses contain intent, summary, findings, record/source locators, metrics, limitations and follow-ups. `/workspace/ask` visibly labels this capability **Offline deterministic**; it does not call a model or persist a conversation, and it never changes records.

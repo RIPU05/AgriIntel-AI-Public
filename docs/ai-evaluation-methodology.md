@@ -39,3 +39,7 @@ The runner stops for missing credentials, missing authorization, unknown pricing
 ## Milestone 11A.2 live result
 
 The authorized smoke test attempted exactly one `ambiguous_date` synthetic case against `gpt-6-luna`. OpenAI returned an authentication error (HTTP 401) before a model response was returned. Therefore structured output, citations, grounding, uncertainty preservation, token usage, reasoning-token usage and latency could not be evaluated. The remaining 11 cases were not attempted. The safe aggregate report is kept at `data/local/ai-evaluation-11a2-smoke.json` and is ignored by Git. No credential or raw provider error is recorded.
+
+## Milestone 11B research assistant boundary
+
+Ask AgriIntel is evaluated separately from live model quality. Its default mode is deterministic offline execution against the local read-only repository with fixed intent classification and predefined query operations. Synthetic tests cover supported discovery/comparison, evidence references, unresolved dates, unsupported requests, validation bounds and unchanged records. This mode provides no evidence about OpenAI model accuracy, citation quality or latency, and it is never triggered by startup or the Ask page.
