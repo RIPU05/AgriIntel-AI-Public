@@ -35,3 +35,7 @@ $env:AGRIINTEL_AI_EXTERNAL_PROCESSING_APPROVED='true'
 ```
 
 The runner stops for missing credentials, missing authorization, unknown pricing, a limit breach, provider failure/timeout, malformed structured output, or invalid evidence identifiers. It records input, output, and provider-reported reasoning-token details when available; reasoning tokens are included in the provider's output-token billing. A successful structured response is not proof of factual accuracy; citation validity, grounding, abstention, and human review boundary checks must be supplemented by qualitative human assessment.
+
+## Milestone 11A.2 live result
+
+The authorized smoke test attempted exactly one `ambiguous_date` synthetic case against `gpt-6-luna`. OpenAI returned an authentication error (HTTP 401) before a model response was returned. Therefore structured output, citations, grounding, uncertainty preservation, token usage, reasoning-token usage and latency could not be evaluated. The remaining 11 cases were not attempted. The safe aggregate report is kept at `data/local/ai-evaluation-11a2-smoke.json` and is ignored by Git. No credential or raw provider error is recorded.

@@ -38,12 +38,17 @@ class EvaluationConfig:
     synthetic_processing_authorized: bool = False
     dry_run: bool = True
     fixture_mode: bool = False
+    case_ids: tuple[str, ...] = ()
+    exclude_case_ids: tuple[str, ...] = ()
+    prior_requests: int = 0
+    prior_cost_usd: float = 0.0
 
-    def estimated_max_cost(self) -> float:
+    def estimated_max_cost(self, request_count: int | None = None) -> float:
         rates = MODEL_PRICING.get(self.model)
         if rates is None:
             raise ValueError(f"No verified pricing is configured for model {self.model!r}")
-        return self.max_requests * (
+        bounded_requests = self.max_requests if request_count is None else request_count
+        return bounded_requests * (
             self.max_input_tokens * rates["input"] + self.max_output_tokens * rates["output"]
         ) / 1_000_000
 
@@ -99,15 +104,31 @@ class EvaluationRunner:
         self.fixture_path = fixture_path
         self.config = config
         self.provider_factory = provider_factory
+        self.last_report: dict[str, Any] | None = None
+
+    def _select_cases(self, cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        selected = cases
+        if self.config.case_ids:
+            by_id = {case["id"]: case for case in cases}
+            unknown = set(self.config.case_ids) - set(by_id)
+            if unknown:
+                raise ValueError(f"Unknown evaluation case: {sorted(unknown)[0]}")
+            selected = [by_id[case_id] for case_id in self.config.case_ids]
+        excluded = set(self.config.exclude_case_ids)
+        return [case for case in selected if case["id"] not in excluded]
 
     def _guard(self, cases: list[dict[str, Any]]) -> None:
         c = self.config
-        if len(cases) > c.max_requests:
+        if c.prior_requests < 0 or c.prior_cost_usd < 0:
+            raise ValueError("Prior evaluation totals cannot be negative")
+        if c.prior_requests + len(cases) > c.max_requests:
             raise ValueError("Fixture case count exceeds maximum request count")
         if c.max_requests < 1 or c.max_input_tokens < 1 or c.max_output_tokens < 1:
             raise ValueError("Request and token bounds must be positive")
         if c.estimated_max_cost() > c.spending_limit_usd:
             raise ValueError("Configured maximum spend is below the bounded estimate")
+        if c.prior_cost_usd > c.spending_limit_usd:
+            raise ValueError("Prior evaluation cost already exceeds the spending limit")
         if not c.dry_run and not c.fixture_mode and not (c.paid_calls_authorized and c.synthetic_processing_authorized):
             raise PermissionError("Live mode requires paid-call and synthetic-processing authorization")
         if not c.dry_run and not c.fixture_mode and not os.getenv("OPENAI_API_KEY"):
@@ -118,7 +139,8 @@ class EvaluationRunner:
             raise PermissionError("Fixture processing authorization is missing")
 
     def report_template(self) -> dict[str, Any]:
-        base, cases = _fixture_cases(self.fixture_path)
+        base, all_cases = _fixture_cases(self.fixture_path)
+        cases = self._select_cases(all_cases)
         self._guard(cases)
         del base
         return {
@@ -128,6 +150,8 @@ class EvaluationRunner:
             "synthetic_only": True,
             "case_count": len(cases),
             "estimated_max_cost_usd": round(self.config.estimated_max_cost(), 8),
+            "estimated_remaining_cost_usd": round(self.config.estimated_max_cost(len(cases)), 8),
+            "requests_before": self.config.prior_requests,
             "cases": [{"test_case": case["id"], "expected_behavior": case["expected"],
                        "actual_behavior": None, "citation_results": None,
                        "grounding_assessment": None, "latency_ms": None,
@@ -136,14 +160,16 @@ class EvaluationRunner:
         }
 
     def run(self) -> dict[str, Any]:
-        base, cases = _fixture_cases(self.fixture_path)
+        base, all_cases = _fixture_cases(self.fixture_path)
+        cases = self._select_cases(all_cases)
         self._guard(cases)
         report = self.report_template()
+        self.last_report = report
         if self.config.dry_run and not self.config.fixture_mode:
             return report
         provider = (self.provider_factory or (lambda: TestProvider() if self.config.fixture_mode
                                                else OpenAIProvider(os.environ["OPENAI_API_KEY"])))()
-        total_cost = 0.0
+        total_cost = self.config.prior_cost_usd
         for index, case in enumerate(cases):
             context = _context(case, base)
             started = monotonic()
@@ -170,11 +196,24 @@ class EvaluationRunner:
                     "citation_results": metrics["citation_valid"], "grounding_assessment": metrics,
                     "latency_ms": round((monotonic() - started) * 1000, 2), "token_usage": usage,
                     "estimated_cost_usd": round(cost, 8), "pass": all(metrics.values())})
-            except TimeoutError:
-                raise ProviderFailure("Evaluation request timed out")
-            except (ProviderFailure, InvalidAnalysis, PermissionError):
+            except TimeoutError as exc:
+                report["status"] = "failed"
+                report["failure_category"] = "timeout"
+                report["requests_attempted"] = self.config.prior_requests + index + 1
+                report["successful_requests"] = self.config.prior_requests + index
+                report["actual_cost_usd"] = round(total_cost, 8)
+                raise ProviderFailure("Evaluation request timed out", category="timeout") from exc
+            except (ProviderFailure, InvalidAnalysis, PermissionError) as exc:
+                report["status"] = "failed"
+                report["failure_category"] = getattr(exc, "category", "evaluation_failure")
+                report["requests_attempted"] = self.config.prior_requests + index + 1
+                report["successful_requests"] = self.config.prior_requests + index
+                report["actual_cost_usd"] = round(total_cost, 8)
                 raise
         report["actual_cost_usd"] = round(total_cost, 8)
+        report["run_cost_usd"] = round(total_cost - self.config.prior_cost_usd, 8)
+        report["requests_attempted"] = self.config.prior_requests + len(cases)
+        report["successful_requests"] = report["requests_attempted"]
         return report
 
 
@@ -190,14 +229,31 @@ def main() -> None:
     parser.add_argument("--authorize-paid-calls", action="store_true")
     parser.add_argument("--authorize-synthetic", action="store_true")
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--case-id", action="append", default=[])
+    parser.add_argument("--exclude-case-id", action="append", default=[])
+    parser.add_argument("--prior-requests", type=int, default=0)
+    parser.add_argument("--prior-cost-usd", type=float, default=0.0)
     args = parser.parse_args()
     config = EvaluationConfig(model=args.model, max_requests=args.max_requests,
         spending_limit_usd=args.max_cost_usd, timeout_seconds=args.timeout_seconds,
         paid_calls_authorized=args.authorize_paid_calls and os.getenv("AGRIINTEL_AI_PAID_CALLS_APPROVED") == "true",
         synthetic_processing_authorized=args.authorize_synthetic and (
             args.fixture_mode or os.getenv("AGRIINTEL_AI_EXTERNAL_PROCESSING_APPROVED") == "true"),
-        dry_run=not args.live, fixture_mode=args.fixture_mode)
-    report = EvaluationRunner(args.fixture, config).run()
+        dry_run=not args.live, fixture_mode=args.fixture_mode,
+        case_ids=tuple(args.case_id), exclude_case_ids=tuple(args.exclude_case_id),
+        prior_requests=args.prior_requests, prior_cost_usd=args.prior_cost_usd)
+    runner = EvaluationRunner(args.fixture, config)
+    try:
+        report = runner.run()
+    except ProviderFailure as exc:
+        report = runner.last_report or runner.report_template()
+        report["status"] = "failed"
+        report["failure_category"] = exc.category
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        if args.report:
+            args.report.write_text(rendered + "\n", encoding="utf-8")
+        print(rendered)
+        raise SystemExit(1) from None
     rendered = json.dumps(report, indent=2, ensure_ascii=False)
     if args.report:
         args.report.write_text(rendered + "\n", encoding="utf-8")

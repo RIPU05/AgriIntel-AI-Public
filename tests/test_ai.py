@@ -205,3 +205,16 @@ def test_evaluation_runner_live_mode_requires_both_authorizations():
                               synthetic_processing_authorized=False)
     with pytest.raises(PermissionError, match="authorization"):
         EvaluationRunner(fixture, config).run()
+
+
+def test_evaluation_runner_selects_smoke_and_resumes_without_repeating():
+    fixture = Path(__file__).parent / "fixtures/ai_live_evaluation.json"
+    smoke = EvaluationRunner(fixture, EvaluationConfig(fixture_mode=True,
+        synthetic_processing_authorized=True, dry_run=False, case_ids=("ambiguous_date",))).run()
+    remaining = EvaluationRunner(fixture, EvaluationConfig(fixture_mode=True,
+        synthetic_processing_authorized=True, dry_run=False, exclude_case_ids=("ambiguous_date",),
+        prior_requests=1, prior_cost_usd=smoke["actual_cost_usd"])).run()
+    assert smoke["case_count"] == 1
+    assert remaining["case_count"] == 11
+    assert remaining["requests_attempted"] == 12
+    assert "ambiguous_date" not in {case["test_case"] for case in remaining["cases"]}

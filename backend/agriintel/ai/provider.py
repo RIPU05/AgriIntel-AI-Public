@@ -6,7 +6,9 @@ from .schemas import Analysis, EvidenceContext, Finding, Suggestion
 
 
 class ProviderFailure(RuntimeError):
-    pass
+    def __init__(self, message: str, *, category: str = "provider_error"):
+        super().__init__(message)
+        self.category = category
 
 
 @dataclass
@@ -62,7 +64,13 @@ class OpenAIProvider:
                     {"role": "user", "content": prompts.user_input(context, question)}],
                 text_format=Analysis, store=False, max_output_tokens=900)
         except Exception as exc:
-            raise ProviderFailure("Model provider unavailable or request failed") from exc
+            category = {
+                "AuthenticationError": "authentication_error",
+                "RateLimitError": "rate_limit_or_quota",
+                "APITimeoutError": "timeout",
+                "BadRequestError": "invalid_request",
+            }.get(type(exc).__name__, "provider_error")
+            raise ProviderFailure("Model provider unavailable or request failed", category=category) from exc
         if response.status != "completed" or response.output_parsed is None:
             raise ProviderFailure("Model did not return a completed structured analysis")
         usage = response.usage
