@@ -1,6 +1,7 @@
 """API representations keep nullable evidence distinct from zero or empty strings."""
 
 from datetime import date, datetime
+from decimal import Decimal
 
 from typing import Literal
 
@@ -172,3 +173,72 @@ class QueueItem(RecordOut):
 class EvidenceOut(BaseModel):
     record: RecordOut
     source: SourceOut
+
+
+CropReviewStatus = Literal["extracted", "needs_review", "human_verified", "rejected"]
+CropGeography = Literal["district", "state_total", "all"]
+CropCategoryLevel = Literal["individual", "combined", "all"]
+
+
+class CropReadiness(BaseModel):
+    state: Literal["crop_schema_not_installed", "empty", "synthetic_test_dataset", "authorized_genuine_dataset", "database_unavailable", "incompatible_schema", "restricted_dataset_access"]
+    schema_installed: bool
+    observation_count: int
+    data_context: Literal["none", "synthetic", "genuine_restricted", "genuine_authorized"]
+    writes_enabled: bool
+    prerequisites: list[str]
+
+
+class CropObservationOut(BaseModel):
+    id: int
+    source_id: str
+    source_title: str
+    publisher: str
+    original_url: str
+    source_sha256: str
+    state: str
+    original_district_name: str
+    normalized_district_name: str
+    original_crop_name: str
+    normalized_crop_name: str
+    season: str
+    statistical_measure: str
+    reference_period: str
+    original_numeric_value: str | None
+    parsed_numeric_value: Decimal | None
+    original_unit: str | None
+    normalized_unit: str | None
+    physical_pdf_page: int
+    printed_page: int | None
+    table_identifier: str
+    table_title: str
+    row_locator: str
+    column_locator: str
+    extraction_warnings: list[str]
+    quality_issues: list[str]
+    row_type: Literal["district", "state_total"]
+    review_status: CropReviewStatus
+
+
+class CropCoverageOut(BaseModel):
+    values: list[str]
+
+
+class CropStatisticsOut(BaseModel):
+    count: int
+    total: Decimal | None
+    unit: str | None
+    filters: dict[str, str | None]
+    limitations: list[str]
+
+
+class CropPublishedTotalOut(BaseModel):
+    crop_name: str
+    value: Decimal | None
+    original_numeric_value: str | None
+    unit: str | None
+    reference_period: str
+    source_id: str
+    evidence_page: int
+    row_locator: str
+    column_locator: str

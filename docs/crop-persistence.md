@@ -11,7 +11,7 @@ The crop table is intentionally excluded from normal [database initialization](.
 Run only against an approved local SQLite copy or an explicitly approved target:
 
 ```powershell
-.\.venv\Scripts\python.exe -m agriintel.crop_migration
+.\.venv\Scripts\python.exe -m agriintel.crop_migration --database C:\path\to\approved-copy.sqlite3
 ```
 
 The migration creates a timestamped `.pre-crop-*.sqlite3` backup before creating `crop_statistics`. It is SQLite-only, does not import source data, and is not called by API startup. The genuine database was not migrated during Milestone 12C.2.

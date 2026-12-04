@@ -9,8 +9,8 @@
 | `state` | string | Source state label, `Rajasthan`. |
 | `original_district_name` | string | District label exactly as extracted, including `RAJ. STATE` for the published aggregate. |
 | `normalized_district_name` | string | Conservative whitespace-normalized district label; no administrative mapping. |
-| `original_crop_name` | string | Source column label. |
-| `normalized_crop_name` | string | Stable lower snake-case comparison label. |
+| `original_crop_name` | string | Source column label. Rice, Jowar, Bajra, Maize and Small Millets are individual crops; `TOTAL` is a combined source category. |
+| `normalized_crop_name` | string | Stable lower snake-case comparison label; `total` is never treated as an individual crop. |
 | `season` | enum | `KHARIF`, taken from the source section heading. |
 | `statistical_measure` | enum | `production`; not area or yield. |
 | `original_numeric_value` | string/null | Source numeric text, retaining punctuation or missing marker. |

@@ -123,11 +123,13 @@ def upgrade_crop_schema(engine):
 
     if engine.dialect.name != "sqlite":
         raise ValueError("Crop schema upgrade supports SQLite only")
-    if crop_schema_installed(engine):
-        return None
     database = engine.url.database
     if not database or database == ":memory:":
         raise ValueError("Crop schema upgrade requires a file-backed SQLite database")
+    if not Path(database).is_file():
+        raise FileNotFoundError(f"Crop migration target does not exist: {database}")
+    if crop_schema_installed(engine):
+        return None
     backup = Path(database).with_name(Path(database).stem + ".pre-crop-" + datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f") + ".sqlite3")
     with sqlite3.connect(database) as original, sqlite3.connect(backup) as saved:
         original.backup(saved)

@@ -19,7 +19,7 @@ from .ai.research import ResearchQuery, ResearchQueryError, ResearchResponse, Re
 from .ai.schemas import AnalysisRequest, AnalysisResponse, Readiness
 from .ai.service import AIService
 from .ai.validation import InvalidAnalysis
-from .database import initialize, make_engine, needs_review_upgrade, session_factory
+from .database import crop_schema_installed, initialize, make_engine, needs_review_upgrade, session_factory
 
 MAX_CSV_XLSX_BYTES = 10 * 1024 * 1024
 MAX_PDF_BYTES = 20 * 1024 * 1024
@@ -196,6 +196,148 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
         if result is None:
             raise HTTPException(404, "Source not found")
         return result
+
+    def crop_readiness_state():
+        try:
+            installed = crop_schema_installed(engine)
+            if not installed:
+                return {"state": "crop_schema_not_installed", "schema_installed": False,
+                    "observation_count": 0, "data_context": "none", "writes_enabled": False,
+                    "prerequisites": ["Run the explicit crop migration against an approved database target"]}
+            required = {"id", "source_id", "original_district_name", "normalized_crop_name", "parsed_numeric_value", "row_type"}
+            with engine.connect() as connection:
+                columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(crop_statistics)")}
+            if not required <= columns:
+                return {"state": "incompatible_schema", "schema_installed": True, "observation_count": 0,
+                    "data_context": "none", "writes_enabled": False, "prerequisites": ["Crop schema is incompatible"]}
+            count = session_factory(engine)()
+            try:
+                total = count.query(models.CropStatistic).count()
+            finally:
+                count.close()
+            if total == 0:
+                return {"state": "empty", "schema_installed": True, "observation_count": 0,
+                    "data_context": "none", "writes_enabled": False, "prerequisites": ["Approved crop dataset is required"]}
+            with engine.connect() as connection:
+                restricted = bool(connection.exec_driver_sql("SELECT 1 FROM crop_statistics WHERE source_id LIKE 'rajasthan_%' LIMIT 1").scalar())
+            return {"state": "restricted_dataset_access" if restricted else "synthetic_test_dataset",
+                "schema_installed": True, "observation_count": total,
+                "data_context": "genuine_restricted" if restricted else "synthetic",
+                "writes_enabled": False,
+                "prerequisites": ["Source redistribution rights remain unresolved"] if restricted else []}
+        except Exception:
+            return {"state": "database_unavailable", "schema_installed": False, "observation_count": 0,
+                "data_context": "none", "writes_enabled": False, "prerequisites": ["Database unavailable"]}
+
+    def crop_observation_view(observation):
+        source = observation.source
+        return {"id": observation.id, "source_id": observation.source_id, "source_title": source.title,
+            "publisher": source.publisher, "original_url": source.original_url,
+            "source_sha256": source.source_sha256, "state": observation.state,
+            "original_district_name": observation.original_district_name,
+            "normalized_district_name": observation.normalized_district_name,
+            "original_crop_name": observation.original_crop_name,
+            "normalized_crop_name": observation.normalized_crop_name,
+            "season": observation.season, "statistical_measure": observation.statistical_measure,
+            "reference_period": observation.reference_period,
+            "original_numeric_value": observation.original_numeric_value,
+            "parsed_numeric_value": observation.parsed_numeric_value,
+            "original_unit": observation.original_unit, "normalized_unit": observation.normalized_unit,
+            "physical_pdf_page": observation.physical_pdf_page, "printed_page": observation.printed_page,
+            "table_identifier": observation.table_identifier, "table_title": observation.table_title,
+            "row_locator": observation.row_locator, "column_locator": observation.column_locator,
+            "extraction_warnings": [*observation.quality_issues], "quality_issues": observation.quality_issues,
+            "row_type": observation.row_type, "review_status": observation.review_status}
+
+    @app.get("/api/v1/crops/readiness", response_model=schemas.CropReadiness)
+    def crop_readiness():
+        return crop_readiness_state()
+
+    def crop_filters(district, crop, category, reference_period, season, statistical_measure, unit, source_id, geography, review_status, category_level):
+        if category_level == "individual" and category == "total":
+            raise HTTPException(422, "Combined TOTAL is not an individual crop")
+        if category_level == "combined" and category not in (None, "total"):
+            raise HTTPException(422, "Only TOTAL is a supported combined category")
+        if geography not in {"district", "state_total", "all"}:
+            raise HTTPException(422, "Unsupported geographic aggregation level")
+        if category_level == "individual":
+            return district, crop or category, reference_period, season, statistical_measure, unit, source_id, geography, review_status
+        if category_level == "combined":
+            return district, "total", reference_period, season, statistical_measure, unit, source_id, geography, review_status
+        return district, crop or category, reference_period, season, statistical_measure, unit, source_id, geography, review_status
+
+    @app.get("/api/v1/crops/observations", response_model=list[schemas.CropObservationOut])
+    def crop_observations(district: str | None = Query(None, max_length=200), crop: str | None = Query(None, max_length=100),
+                          category: str | None = Query(None, max_length=100), reference_period: str | None = Query(None, max_length=50),
+                          season: str | None = Query(None, max_length=30), statistical_measure: str | None = Query(None, max_length=30),
+                          unit: str | None = Query(None, max_length=30), source_id: str | None = Query(None, max_length=100),
+                          geography: str = Query("district"), category_level: schemas.CropCategoryLevel = "all",
+                          review_status: schemas.CropReviewStatus | None = None,
+                          limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), session=Depends(get_session)):
+        if crop and category and crop != category:
+            raise HTTPException(422, "crop and category filters must agree")
+        if not crop_schema_installed(engine):
+            raise HTTPException(503, "Crop schema unavailable; inspect crop readiness")
+        district, crop, reference_period, season, statistical_measure, unit, source_id, geography, review_status = crop_filters(
+            district, crop, category, reference_period, season, statistical_measure, unit, source_id, geography, review_status, category_level)
+        rows = session.scalars(repository.crop_query(district=district, crop=crop, reference_period=reference_period,
+            season=season, statistical_measure=statistical_measure, unit=unit, source_id=source_id,
+            geography=geography, review_status=review_status, category_level=category_level).limit(limit).offset(offset)).all()
+        return [crop_observation_view(row) for row in rows]
+
+    @app.get("/api/v1/crops/observations/{observation_id}", response_model=schemas.CropObservationOut)
+    def crop_observation(observation_id: int, session=Depends(get_session)):
+        if not crop_schema_installed(engine):
+            raise HTTPException(503, "Crop schema unavailable; inspect crop readiness")
+        result = session.get(models.CropStatistic, observation_id)
+        if result is None:
+            raise HTTPException(404, "Crop observation not found")
+        return crop_observation_view(result)
+
+    @app.get("/api/v1/crops/observations/{observation_id}/evidence", response_model=schemas.CropObservationOut)
+    def crop_observation_evidence(observation_id: int, session=Depends(get_session)):
+        return crop_observation(observation_id, session)
+
+    @app.get("/api/v1/crops/districts", response_model=schemas.CropCoverageOut)
+    def crop_districts(session=Depends(get_session)):
+        if not crop_schema_installed(engine):
+            raise HTTPException(503, "Crop schema unavailable; inspect crop readiness")
+        return {"values": session.scalars(select(models.CropStatistic.normalized_district_name).where(models.CropStatistic.row_type == "district").distinct().order_by(models.CropStatistic.normalized_district_name)).all()}
+
+    @app.get("/api/v1/crops/categories", response_model=schemas.CropCoverageOut)
+    def crop_categories(session=Depends(get_session)):
+        if not crop_schema_installed(engine):
+            raise HTTPException(503, "Crop schema unavailable; inspect crop readiness")
+        return {"values": session.scalars(select(models.CropStatistic.normalized_crop_name).where(models.CropStatistic.row_type == "district").distinct().order_by(models.CropStatistic.normalized_crop_name)).all()}
+
+    @app.get("/api/v1/crops/statistics", response_model=schemas.CropStatisticsOut)
+    def crop_statistics(crop: str | None = Query(None, max_length=100), district: str | None = Query(None, max_length=200),
+                        reference_period: str | None = Query(None, max_length=50), season: str | None = Query(None, max_length=30),
+                        statistical_measure: str | None = Query(None, max_length=30), unit: str | None = Query(None, max_length=30),
+                        session=Depends(get_session)):
+        if not crop_schema_installed(engine):
+            raise HTTPException(503, "Crop schema unavailable; inspect crop readiness")
+        if not crop:
+            raise HTTPException(422, "A single crop/category is required for deterministic totals")
+        rows = session.scalars(repository.crop_query(crop=crop, district=district, reference_period=reference_period,
+            season=season, statistical_measure=statistical_measure, unit=unit, geography="district")).all()
+        values = [row.parsed_numeric_value for row in rows if row.parsed_numeric_value is not None]
+        selected_unit = next((row.normalized_unit for row in rows if row.normalized_unit), None)
+        return {"count": len(rows), "total": sum(values, 0) if values else None, "unit": selected_unit,
+            "filters": {"crop": crop, "district": district, "reference_period": reference_period, "season": season, "statistical_measure": statistical_measure, "unit": unit},
+            "limitations": ["Deterministic district-row sum; state totals and combined categories are not mixed"]}
+
+    @app.get("/api/v1/crops/published-totals", response_model=list[schemas.CropPublishedTotalOut])
+    def crop_published_totals(crop: str | None = Query(None, max_length=100), reference_period: str | None = Query(None, max_length=50), session=Depends(get_session)):
+        if not crop_schema_installed(engine):
+            raise HTTPException(503, "Crop schema unavailable; inspect crop readiness")
+        query = repository.crop_query(crop=crop, reference_period=reference_period, geography="state_total")
+        rows = session.scalars(query).all()
+        return [{"crop_name": row.normalized_crop_name, "value": row.parsed_numeric_value,
+            "original_numeric_value": row.original_numeric_value, "unit": row.normalized_unit,
+            "reference_period": row.reference_period, "source_id": row.source_id,
+            "evidence_page": row.physical_pdf_page, "row_locator": row.row_locator,
+            "column_locator": row.column_locator} for row in rows]
 
     @app.get("/api/v1/records", response_model=list[schemas.RecordOut])
     def records(district: str | None = None, review_status: str | None = None,

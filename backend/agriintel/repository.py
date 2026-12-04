@@ -95,3 +95,34 @@ def statistics(session):
     return {"total_records": sum(counts.values()), "review_status_counts": counts,
         "total_sources": session.scalar(select(func.count()).select_from(models.Source)),
         "total_imports": session.scalar(select(func.count()).select_from(models.ImportRun))}
+
+
+def crop_query(*, district=None, crop=None, category=None, reference_period=None, season=None,
+               statistical_measure=None, unit=None, source_id=None, geography="district",
+               review_status=None, category_level="all"):
+    query = select(models.CropStatistic).join(models.Source)
+    if geography != "all":
+        query = query.where(models.CropStatistic.row_type == geography)
+    if category_level == "individual":
+        query = query.where(models.CropStatistic.normalized_crop_name != "total")
+    elif category_level == "combined":
+        query = query.where(models.CropStatistic.normalized_crop_name == "total")
+    if district:
+        query = query.where(models.CropStatistic.normalized_district_name == district)
+    if crop:
+        query = query.where(models.CropStatistic.normalized_crop_name == crop)
+    if category:
+        query = query.where(models.CropStatistic.normalized_crop_name == category)
+    if reference_period:
+        query = query.where(models.CropStatistic.reference_period == reference_period)
+    if season:
+        query = query.where(models.CropStatistic.season == season)
+    if statistical_measure:
+        query = query.where(models.CropStatistic.statistical_measure == statistical_measure)
+    if unit:
+        query = query.where(models.CropStatistic.normalized_unit == unit)
+    if source_id:
+        query = query.where(models.CropStatistic.source_id == source_id)
+    if review_status:
+        query = query.where(models.CropStatistic.review_status == review_status)
+    return query.order_by(models.CropStatistic.id)
