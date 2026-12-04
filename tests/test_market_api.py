@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 from fastapi.testclient import TestClient
 
 from agriintel.api import create_app
@@ -48,3 +49,20 @@ def test_market_api_filters_evidence_statistics_and_totals(tmp_path):
         totals = client.get("/api/v1/markets/published-totals", params={"commodity": "wheat"}).json()
         assert len(totals) == 1 and totals[0]["original_numeric_value"] == "33"
         assert client.get("/api/v1/markets/arrivals/99999").status_code == 404
+
+
+def test_market_statistics_omits_conflicting_cells(tmp_path):
+    path = tmp_path / "synthetic-market-conflict-api.sqlite3"
+    _install(path)
+    engine = make_engine(f"sqlite:///{path.as_posix()}")
+    with session_factory(engine)() as session:
+        result = _result()
+        changed = result.candidates[0].model_copy(update={"original_numeric_value": "999", "parsed_decimal_value": Decimal("999")})
+        persist_market_arrivals(session, result=result.model_copy(update={"candidates": [changed, *result.candidates[1:]]}),
+            retrieved_on=date(2026, 12, 4), authorize_persistence=True, authorize_source_use=True, input_sha256="b" * 64)
+    engine.dispose()
+    app = create_app(f"sqlite:///{path.as_posix()}", allow_test_client=True)
+    with TestClient(app) as client:
+        stats = client.get("/api/v1/markets/statistics", params={"commodity": "wheat"}).json()
+        assert stats["published_total_comparisons"] == []
+        assert any("conflicting claims" in limitation for limitation in stats["limitations"])

@@ -382,7 +382,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             "commodity_aggregation_level": observation.commodity_aggregation_level,
             "statistical_measure": observation.statistical_measure,
             "original_numeric_value": observation.original_numeric_value,
-            "parsed_decimal_value": observation.parsed_decimal_value,
+            "parsed_decimal_value": observation.parsed_decimal_value if observation.parsed_decimal_text is None else observation.parsed_decimal_text,
             "original_measurement_unit": observation.original_measurement_unit,
             "normalized_unit": observation.normalized_unit,
             "geographic_aggregation_level": observation.geographic_aggregation_level,
@@ -474,17 +474,31 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
         districts = [row for row in comparisons_rows if row.geographic_aggregation_level == "district"]
         totals = [row for row in comparisons_rows if row.geographic_aggregation_level == "state"]
         comparisons = []
+        comparison_limitations: list[str] = []
         for total in totals:
             compatible = [row for row in districts if row.normalized_commodity_label == total.normalized_commodity_label
                           and row.reference_period == total.reference_period and row.normalized_unit == total.normalized_unit
                           and row.statistical_measure == total.statistical_measure]
-            values = [row.parsed_decimal_value for row in compatible]
-            if compatible and all(value is not None for value in values) and total.parsed_decimal_value is not None:
+            keys = [row.logical_cell_key for row in compatible]
+            if len(keys) != len(set(keys)):
+                comparison_limitations.append(
+                    f"Comparison omitted for {total.normalized_commodity_label} {total.reference_period}: conflicting claims share a source cell"
+                )
+                continue
+            if any("conflicting_claim_at_same_logical_source_location" in row.quality_issues for row in compatible + [total]):
+                comparison_limitations.append(
+                    f"Comparison omitted for {total.normalized_commodity_label} {total.reference_period}: a conflicting claim requires human review"
+                )
+                continue
+            from decimal import Decimal
+            values = [Decimal(row.parsed_decimal_text) if row.parsed_decimal_text is not None else row.parsed_decimal_value for row in compatible]
+            total_value = Decimal(total.parsed_decimal_text) if total.parsed_decimal_text is not None else total.parsed_decimal_value
+            if compatible and all(value is not None for value in values) and total_value is not None:
                 district_sum = sum(values, 0)
                 comparisons.append({"commodity": total.normalized_commodity_label, "reference_period": total.reference_period,
                     "district_count": len(compatible), "district_sum": district_sum,
-                    "published_total": total.parsed_decimal_value, "difference": total.parsed_decimal_value - district_sum,
-                    "status": "match" if total.parsed_decimal_value == district_sum else "discrepancy"})
+                    "published_total": total_value, "difference": total_value - district_sum,
+                    "status": "match" if total_value == district_sum else "discrepancy"})
         status_counts = {}
         for row in rows:
             status_counts[row.review_status] = status_counts.get(row.review_status, 0) + 1
@@ -499,7 +513,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             "filters": {"district": district, "commodity": commodity, "reference_period": reference_period,
                 "unit": unit, "statistical_measure": statistical_measure, "source_id": source_id,
                 "geography": geography, "category_level": category_level, "review_status": review_status},
-            "limitations": ["Historical annual district arrivals; not current trading activity", "No price analytics are available"]}
+            "limitations": ["Historical annual district arrivals; not current trading activity", "No price analytics are available", *comparison_limitations]}
 
     @app.get("/api/v1/markets/published-totals", response_model=list[schemas.MarketPublishedTotalOut])
     def market_published_totals(commodity: str | None = Query(None, max_length=100),
@@ -507,7 +521,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
         if not market_schema_installed(engine):
             raise HTTPException(503, "Market schema unavailable; inspect market readiness")
         rows = session.scalars(repository.market_arrival_query(commodity=commodity, reference_period=reference_period, geography="state")).all()
-        return [{"commodity_label": row.original_commodity_label, "value": row.parsed_decimal_value,
+        return [{"commodity_label": row.original_commodity_label, "value": row.parsed_decimal_text if row.parsed_decimal_text is not None else row.parsed_decimal_value,
             "original_numeric_value": row.original_numeric_value, "unit": row.normalized_unit,
             "reference_period": row.reference_period, "source_id": row.source_id,
             "evidence_page": row.physical_pdf_page, "row_locator": row.row_locator,

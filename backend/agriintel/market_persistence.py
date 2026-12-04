@@ -154,6 +154,7 @@ def persist_market_arrivals(
                 statistical_measure=candidate.statistical_measure,
                 original_numeric_value=candidate.original_numeric_value,
                 parsed_decimal_value=candidate.parsed_decimal_value,
+                parsed_decimal_text=str(candidate.parsed_decimal_value) if candidate.parsed_decimal_value is not None else None,
                 original_measurement_unit=candidate.original_measurement_unit,
                 normalized_unit=candidate.normalized_unit,
                 geographic_aggregation_level=candidate.geographic_aggregation_level,

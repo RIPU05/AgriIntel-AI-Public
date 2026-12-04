@@ -170,6 +170,36 @@ export interface CropObservationQuery {
   statistical_measure?: string; unit?: string; source_id?: string; geography?: CropGeography;
   category_level?: CropCategoryLevel; review_status?: CropReviewStatus; limit?: number; offset?: number;
 }
+
+export type MarketGeography = "district" | "state" | "all";
+export type MarketCategoryLevel = "individual" | "combined" | "all";
+
+export interface MarketReadiness {
+  state: "market_schema_not_installed" | "empty" | "synthetic_test_dataset" | "authorized_genuine_dataset" | "restricted_dataset_access" | "database_unavailable" | "incompatible_schema";
+  schema_installed: boolean; observation_count: number;
+  data_context: "none" | "synthetic" | "genuine_restricted" | "genuine_authorized";
+  writes_enabled: boolean; prerequisites: string[];
+}
+export interface MarketArrival {
+  id: number; source_id: string; source_title: string; publisher: string; original_url: string; source_sha256: string;
+  reference_period: string; state: string; original_district_label: string; normalized_district_label: string;
+  historical_geographic_scope: string; original_commodity_label: string; normalized_commodity_label: string;
+  commodity_aggregation_level: "individual" | "published_total"; statistical_measure: string;
+  original_numeric_value: string | null; parsed_numeric_value: string | null;
+  original_measurement_unit: string | null; normalized_unit: string | null;
+  geographic_aggregation_level: "district" | "state"; physical_pdf_page: number; printed_page: number;
+  table_identifier: string; table_title: string; section_title: string; row_locator: string; column_locator: string;
+  extraction_warnings: string[]; quality_issues: string[]; review_status: ReviewStatus;
+}
+export interface MarketCoverage { values: string[] }
+export interface MarketComparison { commodity: string; reference_period: string; district_count: number; district_sum: string; published_total: string; difference: string; status: "match" | "discrepancy" }
+export interface MarketStatistics { observation_count: number; district_coverage: number; commodity_coverage: number; reference_period_coverage: number; unresolved_value_count: number; review_status_counts: Record<string, number>; compatible_district_comparisons: MarketComparison[]; published_total_comparisons: MarketComparison[]; filters: Record<string, string | null>; limitations: string[] }
+export interface MarketPublishedTotal { commodity_label: string; value: string | null; original_numeric_value: string | null; unit: string | null; reference_period: string; source_id: string; evidence_page: number; row_locator: string; column_locator: string }
+export interface MarketArrivalQuery {
+  district?: string; commodity?: string; category?: string; reference_period?: string; unit?: string;
+  statistical_measure?: string; source_id?: string; geography?: MarketGeography; category_level?: MarketCategoryLevel;
+  review_status?: ReviewStatus; limit?: number; offset?: number;
+}
 export type ResearchIntent = "record_discovery" | "name_search" | "district_comparison" | "review_distribution" | "unresolved_values" | "source_provenance" | "potential_duplicates" | "dataset_limitations" | "evidence_inspection" | "research_gaps" | "unsupported";
 export interface ResearchReference { record_id: number; source_id: string; label: string; locator: string; }
 export interface ResearchFinding { kind: "observation" | "limitation" | "unresolved" | "recommendation"; text: string; references: ResearchReference[]; }
@@ -267,6 +297,14 @@ export const researchApi = {
   cropCategories: () => get<CropCoverage>("/api/v1/crops/categories"),
   cropStatistics: (query: Pick<CropObservationQuery, "crop" | "district" | "reference_period" | "season" | "statistical_measure" | "unit">) => get<CropStatistics>("/api/v1/crops/statistics", query),
   cropPublishedTotals: (query: Pick<CropObservationQuery, "crop" | "reference_period"> = {}) => get<CropPublishedTotal[]>("/api/v1/crops/published-totals", query),
+  marketReadiness: () => get<MarketReadiness>("/api/v1/markets/readiness"),
+  marketArrivals: (query: MarketArrivalQuery = {}) => get<MarketArrival[]>("/api/v1/markets/arrivals", query),
+  marketArrival: (id: number) => get<MarketArrival>(`/api/v1/markets/arrivals/${encodeURIComponent(id)}`),
+  marketEvidence: (id: number) => get<MarketArrival>(`/api/v1/markets/arrivals/${encodeURIComponent(id)}/evidence`),
+  marketDistricts: () => get<MarketCoverage>("/api/v1/markets/districts"),
+  marketCommodities: () => get<MarketCoverage>("/api/v1/markets/commodities"),
+  marketStatistics: (query: MarketArrivalQuery = {}) => get<MarketStatistics>("/api/v1/markets/statistics", query),
+  marketPublishedTotals: (query: Pick<MarketArrivalQuery, "commodity" | "reference_period"> = {}) => get<MarketPublishedTotal[]>("/api/v1/markets/published-totals", query),
   researchReadiness: () => get<ResearchReadiness>("/api/v1/ai/research/readiness"),
   researchQuery: async (body: { question: string; district?: string; search?: string; review_status?: ReviewStatus; limit?: number }): Promise<ResearchResponse> => {
     const url = new URL("/api/v1/ai/research/query", baseUrl());

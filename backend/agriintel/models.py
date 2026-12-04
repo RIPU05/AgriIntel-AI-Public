@@ -97,6 +97,7 @@ class MarketArrival(Base):
     statistical_measure: Mapped[str] = mapped_column(String(50), nullable=False)
     original_numeric_value: Mapped[str | None] = mapped_column(Text)
     parsed_decimal_value: Mapped[Decimal | None] = mapped_column(Numeric(20, 4))
+    parsed_decimal_text: Mapped[str | None] = mapped_column(Text)
     original_measurement_unit: Mapped[str | None] = mapped_column(String(50))
     normalized_unit: Mapped[str | None] = mapped_column(String(50))
     geographic_aggregation_level: Mapped[str] = mapped_column(String(30), nullable=False)

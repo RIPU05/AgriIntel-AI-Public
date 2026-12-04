@@ -90,3 +90,19 @@ def test_source_fingerprint_validation_rolls_back(tmp_path):
         persist_market_arrivals(session, result=bad, retrieved_on=date(2026, 12, 4), authorize_persistence=True, authorize_source_use=True)
     assert session.scalar(select(func.count()).select_from(models.MarketArrival)) == 0
     session.close(); engine.dispose()
+
+
+def test_sqlite_numeric_round_trip_preserves_supported_precision(tmp_path):
+    engine, session = _session(tmp_path)
+    result = _result()
+    precise = result.candidates[0].model_copy(update={
+        "original_numeric_value": "9999999999999999.9999",
+        "parsed_decimal_value": Decimal("9999999999999999.9999"),
+    })
+    persisted = persist_market_arrivals(session, result=result.model_copy(update={"candidates": [precise, *result.candidates[1:]]}),
+        retrieved_on=date(2026, 12, 4), authorize_persistence=True, authorize_source_use=True)
+    assert persisted.inserted_count == 238
+    row = session.scalar(select(models.MarketArrival).where(models.MarketArrival.id == 1))
+    assert row and row.original_numeric_value == "9999999999999999.9999"
+    assert row.parsed_decimal_text == "9999999999999999.9999"
+    session.close(); engine.dispose()

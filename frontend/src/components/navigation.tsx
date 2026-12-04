@@ -52,6 +52,7 @@ const workspaceItems = [
   { href: "/workspace/ask", label: "Ask AgriIntel" },
   { href: "/workspace/explore", label: "Explore" },
   { href: "/workspace/crops", label: "Crop Intelligence" },
+  { href: "/workspace/markets", label: "Market Intelligence" },
   { href: "/workspace/sources", label: "Sources" },
   { href: "/workspace/review", label: "Review" },
   { href: "/workspace/reports", label: "Reports" },
