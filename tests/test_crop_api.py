@@ -24,18 +24,21 @@ def _install_synthetic_db(path):
             ("Alpha", "total", "100", "2022-23", "district"),
             ("Alpha", "rice", "101.1250", "2023-24", "district"),
             ("RAJ. STATE", "rice", "100", "2022-23", "state_total"),
+            ("Gamma", "jowar", "-", "2022-23", "district"),
+            *[(f"District {index}", "rice", str(index), "2023-24", "district") for index in range(1, 11)],
         ]
         for index, (district, crop, value, period, row_type) in enumerate(rows, start=1):
+            parsed = None if value == "-" else Decimal(value)
             session.add(models.CropStatistic(source_id=source.id, state="Synthetic State",
                 original_district_name=district, normalized_district_name=district,
                 original_crop_name=crop.upper(), normalized_crop_name=crop, season="KHARIF",
                 statistical_measure="production", reference_period=period,
-                original_numeric_value=value, parsed_numeric_value=Decimal(value), original_unit="M.T.",
+                original_numeric_value=value, parsed_numeric_value=parsed, original_unit="M.T.",
                 normalized_unit="metric_tonne", physical_pdf_page=10, printed_page=5,
                 table_identifier="synthetic_table", table_title="Synthetic table",
                 row_locator=f"synthetic row {index}", column_locator=f"synthetic column {crop}",
-                row_type=row_type, raw_values={"synthetic": True, "value": value}, quality_issues=[],
-                review_status="extracted", claim_sha256=f"{index:064d}"))
+                row_type=row_type, raw_values={"synthetic": True, "value": value}, quality_issues=["missing_or_unresolved_numeric_value"] if parsed is None else [],
+                review_status="needs_review" if parsed is None else "extracted", claim_sha256=f"{index:064d}"))
         session.commit()
     engine.dispose()
 
@@ -61,8 +64,8 @@ def test_crop_api_filters_evidence_and_aggregation(tmp_path):
         assert rows[1]["original_numeric_value"] == "0"
         assert rows[1]["parsed_numeric_value"] == "0.0000"
         assert client.get("/api/v1/crops/observations", params={"crop": "rice", "limit": 1, "offset": 1}).json()[0]["id"] == rows[1]["id"]
-        assert client.get("/api/v1/crops/districts").json()["values"] == ["Alpha", "Beta"]
-        assert client.get("/api/v1/crops/categories").json()["values"] == ["rice", "total"]
+        assert "Gamma" in client.get("/api/v1/crops/districts").json()["values"]
+        assert client.get("/api/v1/crops/categories").json()["values"] == ["jowar", "rice", "total"]
         individual = client.get("/api/v1/crops/observations", params={"category_level": "individual"}).json()
         assert all(row["normalized_crop_name"] != "total" for row in individual)
         detail = client.get(f"/api/v1/crops/observations/{rows[0]['id']}")

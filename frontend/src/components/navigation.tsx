@@ -51,6 +51,7 @@ export function PublicFooter() {
 const workspaceItems = [
   { href: "/workspace/ask", label: "Ask AgriIntel" },
   { href: "/workspace/explore", label: "Explore" },
+  { href: "/workspace/crops", label: "Crop Intelligence" },
   { href: "/workspace/sources", label: "Sources" },
   { href: "/workspace/review", label: "Review" },
   { href: "/workspace/reports", label: "Reports" },

@@ -18,3 +18,8 @@ export function FocusReturnedRecord() {
   }, []);
   return null;
 }
+
+export function FocusHeading({ id }: { id: string }) {
+  useEffect(() => { document.getElementById(id)?.focus(); }, [id]);
+  return null;
+}

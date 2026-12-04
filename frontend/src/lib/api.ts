@@ -1,6 +1,10 @@
 /** Typed server-only boundary for the local FastAPI v1 contract. */
 export type ReviewStatus = "extracted" | "needs_review" | "human_verified" | "rejected";
 
+export type CropReviewStatus = ReviewStatus;
+export type CropGeography = "district" | "state_total" | "all";
+export type CropCategoryLevel = "individual" | "combined" | "all";
+
 export interface Source {
   id: string;
   title: string;
@@ -138,6 +142,34 @@ export interface AIReadiness {
   data_context: "local_research" | "synthetic_fixture";
   prerequisites: string[]; live_provider_verified: boolean;
 }
+
+export interface CropReadiness {
+  state: "crop_schema_not_installed" | "empty" | "synthetic_test_dataset" | "authorized_genuine_dataset" | "restricted_dataset_access" | "incompatible_schema" | "database_unavailable";
+  schema_installed: boolean;
+  observation_count: number;
+  data_context: "none" | "synthetic" | "genuine_restricted" | "genuine_authorized";
+  writes_enabled: boolean;
+  prerequisites: string[];
+}
+
+export interface CropObservation {
+  id: number; source_id: string; source_title: string; publisher: string; original_url: string; source_sha256: string;
+  state: string; original_district_name: string; normalized_district_name: string;
+  original_crop_name: string; normalized_crop_name: string; season: string; statistical_measure: string;
+  reference_period: string; original_numeric_value: string | null; parsed_numeric_value: string | null;
+  original_unit: string | null; normalized_unit: string | null; physical_pdf_page: number; printed_page: number | null;
+  table_identifier: string; table_title: string; row_locator: string; column_locator: string;
+  extraction_warnings: string[]; quality_issues: string[]; row_type: "district" | "state_total"; review_status: CropReviewStatus;
+}
+
+export interface CropCoverage { values: string[] }
+export interface CropStatistics { count: number; total: string | null; unit: string | null; filters: Record<string, string | null>; limitations: string[] }
+export interface CropPublishedTotal { crop_name: string; value: string | null; original_numeric_value: string | null; unit: string | null; reference_period: string; source_id: string; evidence_page: number; row_locator: string; column_locator: string }
+export interface CropObservationQuery {
+  district?: string; crop?: string; category?: string; reference_period?: string; season?: string;
+  statistical_measure?: string; unit?: string; source_id?: string; geography?: CropGeography;
+  category_level?: CropCategoryLevel; review_status?: CropReviewStatus; limit?: number; offset?: number;
+}
 export type ResearchIntent = "record_discovery" | "name_search" | "district_comparison" | "review_distribution" | "unresolved_values" | "source_provenance" | "potential_duplicates" | "dataset_limitations" | "evidence_inspection" | "research_gaps" | "unsupported";
 export interface ResearchReference { record_id: number; source_id: string; label: string; locator: string; }
 export interface ResearchFinding { kind: "observation" | "limitation" | "unresolved" | "recommendation"; text: string; references: ResearchReference[]; }
@@ -192,7 +224,7 @@ function baseUrl(): string {
   return url.origin;
 }
 
-async function get<T>(path: string, params?: RecordQuery | ReviewQueueQuery | ReportQuery | { source_id: string }): Promise<T> {
+async function get<T>(path: string, params?: object): Promise<T> {
   const url = new URL(path, baseUrl());
   if (params) {
     for (const [key, value] of Object.entries(params)) {
@@ -227,6 +259,14 @@ export const researchApi = {
   reportSummary: (query: ReportQuery = {}) => get<ReportSummary>("/api/v1/reports/summary", query),
   exportReadiness: () => get<ExportReadiness>("/api/v1/reports/readiness"),
   aiReadiness: () => get<AIReadiness>("/api/v1/ai/readiness"),
+  cropReadiness: () => get<CropReadiness>("/api/v1/crops/readiness"),
+  cropObservations: (query: CropObservationQuery = {}) => get<CropObservation[]>("/api/v1/crops/observations", query),
+  cropObservation: (id: number) => get<CropObservation>(`/api/v1/crops/observations/${encodeURIComponent(id)}`),
+  cropEvidence: (id: number) => get<CropObservation>(`/api/v1/crops/observations/${encodeURIComponent(id)}/evidence`),
+  cropDistricts: () => get<CropCoverage>("/api/v1/crops/districts"),
+  cropCategories: () => get<CropCoverage>("/api/v1/crops/categories"),
+  cropStatistics: (query: Pick<CropObservationQuery, "crop" | "district" | "reference_period" | "season" | "statistical_measure" | "unit">) => get<CropStatistics>("/api/v1/crops/statistics", query),
+  cropPublishedTotals: (query: Pick<CropObservationQuery, "crop" | "reference_period"> = {}) => get<CropPublishedTotal[]>("/api/v1/crops/published-totals", query),
   researchReadiness: () => get<ResearchReadiness>("/api/v1/ai/research/readiness"),
   researchQuery: async (body: { question: string; district?: string; search?: string; review_status?: ReviewStatus; limit?: number }): Promise<ResearchResponse> => {
     const url = new URL("/api/v1/ai/research/query", baseUrl());
