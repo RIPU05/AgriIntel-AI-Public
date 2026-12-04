@@ -12,6 +12,7 @@
 - `agriintel.db_cli`: local reviewed-file-to-database command.
 - `agriintel.review`: centralized review state machine, evidence checks and atomic decisions.
 - `agriintel.review_migration`: explicit, backed-up upgrade for the existing SQLite schema.
+- `agriintel.crop_migration` and `crop_persistence`: explicit crop-schema installation and two-gate, idempotent persistence; neither runs automatically.
 
 The registered PDF SHA-256 is checked before parsing. A single transaction persists source, exact new claims and import run; failures roll back. Exact same input hash returns its existing run. Changed files preserve differing raw claims at the same locator and flag deterministic candidates. Review decisions and normalized corrections are atomic with immutable raw source fields and append-only events. All APIs are local development surfaces, with no authentication or production deployment hardening.
 

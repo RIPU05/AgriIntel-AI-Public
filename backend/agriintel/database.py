@@ -28,7 +28,10 @@ def make_engine(url: str | None = None):
 
 def initialize(engine):
     from . import models  # noqa: F401
-    Base.metadata.create_all(engine)
+    # Crop persistence is a separately approved migration; normal startup must not
+    # create its table on the genuine legacy database.
+    tables = [table for table in Base.metadata.sorted_tables if table.name != "crop_statistics"]
+    Base.metadata.create_all(engine, tables=tables)
     with engine.begin() as connection:
         columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(verification_events)")}
         if "evidence_checked" not in columns:
@@ -102,3 +105,32 @@ def upgrade_review_schema(engine):
 
 def session_factory(engine):
     return sessionmaker(bind=engine, expire_on_commit=False)
+
+
+def crop_schema_installed(engine) -> bool:
+    with engine.connect() as connection:
+        return bool(connection.exec_driver_sql(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='crop_statistics'"
+        ).scalar())
+
+
+def upgrade_crop_schema(engine):
+    """Install crop_statistics after making an ignored SQLite backup.
+
+    This function is intentionally never called by API startup or crop persistence.
+    """
+    from . import models
+
+    if engine.dialect.name != "sqlite":
+        raise ValueError("Crop schema upgrade supports SQLite only")
+    if crop_schema_installed(engine):
+        return None
+    database = engine.url.database
+    if not database or database == ":memory:":
+        raise ValueError("Crop schema upgrade requires a file-backed SQLite database")
+    backup = Path(database).with_name(Path(database).stem + ".pre-crop-" + datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f") + ".sqlite3")
+    with sqlite3.connect(database) as original, sqlite3.connect(backup) as saved:
+        original.backup(saved)
+    with engine.begin() as connection:
+        models.CropStatistic.__table__.create(connection, checkfirst=True)
+    return backup

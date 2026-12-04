@@ -8,6 +8,7 @@
 - `fpo_records`: ID and source FK; state, district, raw/normalized name and registration date, page/row/excerpt, complete raw row JSON, review status, duplicate flag, review notes and timestamps. A unique `(source_id, claim_sha256)` distinguishes exact claims; differing rows at one locator remain separate.
 - `import_runs`: ID, source FK, input SHA-256, timestamp, input/inserted/skipped counts, nullable error information. Unique `(source_id, input_sha256)` makes byte-identical imports idempotent. Rejected imports are not persisted because the import transaction rolls back.
 - `verification_events`: ID, record FK, reviewer, action, reason, prior/new status, previous/corrected normalized values, evidence-checked flag and timestamp. Events are append-only through the review service.
+- `crop_statistics`: source-backed crop cell claims with raw/parsed values, units, reference period, season, measure, source table/page/row/column provenance, quality issues, review status and claim hash. This table is installed only by the explicit crop-schema migration; normal startup does not create it.
 
 SQLite foreign keys are enabled. Raw empty strings are retained separately from normalized null dates. The source PDF itself and review file remain local ignored files, not database blobs.
 

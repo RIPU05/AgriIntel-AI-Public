@@ -2,7 +2,9 @@
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from decimal import Decimal
+
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, JSON, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -77,3 +79,42 @@ class VerificationEvent(Base):
     corrected_values: Mapped[dict | None] = mapped_column(JSON)
     evidence_checked: Mapped[bool | None] = mapped_column(Boolean)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class CropStatistic(Base):
+    """Persisted crop claim; installed only by the explicit crop-schema migration."""
+
+    __tablename__ = "crop_statistics"
+    __table_args__ = (
+        UniqueConstraint("source_id", "claim_sha256"),
+        CheckConstraint("review_status IN ('extracted','needs_review','human_verified','rejected')"),
+        CheckConstraint("row_type IN ('district','state_total')"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"), nullable=False)
+    state: Mapped[str] = mapped_column(Text, nullable=False)
+    original_district_name: Mapped[str] = mapped_column(Text, nullable=False)
+    normalized_district_name: Mapped[str] = mapped_column(Text, nullable=False)
+    original_crop_name: Mapped[str] = mapped_column(Text, nullable=False)
+    normalized_crop_name: Mapped[str] = mapped_column(Text, nullable=False)
+    season: Mapped[str] = mapped_column(String(30), nullable=False)
+    statistical_measure: Mapped[str] = mapped_column(String(30), nullable=False)
+    reference_period: Mapped[str] = mapped_column(String(30), nullable=False)
+    original_numeric_value: Mapped[str | None] = mapped_column(Text)
+    parsed_numeric_value: Mapped[Decimal | None] = mapped_column(Numeric(20, 4))
+    original_unit: Mapped[str | None] = mapped_column(String(30))
+    normalized_unit: Mapped[str | None] = mapped_column(String(30))
+    physical_pdf_page: Mapped[int] = mapped_column(Integer, nullable=False)
+    printed_page: Mapped[int | None] = mapped_column(Integer)
+    table_identifier: Mapped[str] = mapped_column(String(100), nullable=False)
+    table_title: Mapped[str] = mapped_column(Text, nullable=False)
+    row_locator: Mapped[str] = mapped_column(Text, nullable=False)
+    column_locator: Mapped[str] = mapped_column(Text, nullable=False)
+    row_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    raw_values: Mapped[dict] = mapped_column(JSON, nullable=False)
+    quality_issues: Mapped[list] = mapped_column(JSON, nullable=False)
+    review_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    claim_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    source: Mapped[Source] = relationship()
