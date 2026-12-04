@@ -21,6 +21,20 @@ OpenAI mode additionally requires `AGRIINTEL_AI_EXTERNAL_PROCESSING_APPROVED=tru
 
 Readiness cannot establish live availability without a provider request. The cooldown is process-local, not distributed. Citation identifiers can be checked mechanically, but semantic grounding, month interpretation, conflict resolution and source rights require human evaluation. The engine is not an autonomous agent, a general chat interface or a verification authority.
 
+## Milestone 11C document-processing extension
+
+The document preparation workbench is separate from the persistent import service. Its readiness
+and preview endpoints validate registered-source PDF/CSV/XLSX input, then return temporary
+candidates with raw values, normalization, locators, field-level quality issues and deterministic
+reconciliation leads. No candidate is inserted, merged, verified or written to the genuine
+database. See the [document workflow](document-extraction-workflow.md) and [reconciliation
+methodology](record-reconciliation-methodology.md).
+
+The existing provider interface remains the only optional AI extension point. Future interpretation
+or reconciliation suggestions must remain bounded, synthetic-fixture tested, visibly model-labelled
+and advisory. External AI remains disabled for this milestone; deterministic extraction is never
+presented as live model intelligence.
+
 ## Ask AgriIntel research assistant — Milestone 11B
 
 Ask AgriIntel is a deterministic, read-only query layer over the existing repository. Its API accepts bounded questions plus optional district, FPO-name and limit filters, classifies requests into fixed intents, and executes predefined SQLAlchemy query shapes only. It does not accept arbitrary SQL, URLs, file paths, source excerpts, tools or model instructions.

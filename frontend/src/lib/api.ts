@@ -97,6 +97,28 @@ export interface IngestionReadiness {
   data_context: "local_research" | "isolated_test_copy"; source_supported: boolean;
 }
 
+export interface ExtractionReadiness {
+  enabled: boolean; data_context: string; supported_formats: string[];
+  source_specific_capabilities: string[]; limits: Record<string, number>; limitations: string[];
+}
+export interface QualityIssue { field: string; code: string; message: string; category: string; }
+export interface CandidateMatch {
+  classification: string; existing_record_id: number; candidate_id: string;
+  matching_fields: string[]; differing_fields: string[]; evidence_references: string[];
+  reason: string; unresolved_questions: string[]; recommended_review_step: string;
+}
+export interface CandidateRecord {
+  candidate_id: string; original_organization_name: string | null; normalized_organization_name: string | null;
+  district: string | null; original_registration_date: string | null; normalized_registration_date: string | null;
+  source_id: string; source_title: string; evidence_page: string | null; evidence_row: string | null;
+  raw_values: Record<string, string | null>; extraction_warnings: string[]; unresolved_values: string[];
+  quality_issues: QualityIssue[]; potential_duplicate_indicators: string[]; comparison_assessment: string; comparisons: CandidateMatch[];
+}
+export interface ExtractionPreview {
+  source_id: string; source_title: string; filename: string; format: string; candidate_count: number;
+  candidates: CandidateRecord[]; limitations: string[]; persistence: "preview_only";
+}
+
 export interface ReportSummary {
   record_rows: number; district_counts: Record<string, number>;
   source_counts: Record<string, number>; review_status_counts: Record<string, number>;
@@ -201,6 +223,7 @@ export const researchApi = {
   catalogueSource: (id: string) => get<CatalogSource>(`/api/v1/source-catalogue/${encodeURIComponent(id)}`),
   importHistory: () => get<ImportRun[]>("/api/v1/imports"),
   ingestionReadiness: (sourceId: string) => get<IngestionReadiness>("/api/v1/ingestion/readiness", { source_id: sourceId }),
+  extractionReadiness: () => get<ExtractionReadiness>("/api/v1/extraction/readiness"),
   reportSummary: (query: ReportQuery = {}) => get<ReportSummary>("/api/v1/reports/summary", query),
   exportReadiness: () => get<ExportReadiness>("/api/v1/reports/readiness"),
   aiReadiness: () => get<AIReadiness>("/api/v1/ai/readiness"),
@@ -216,6 +239,18 @@ export const researchApi = {
       throw new ApiError(response.status, typeof detail === "string" && detail.length <= 300 ? detail : `Research query failed (${response.status}).`);
     }
     return await response.json() as ResearchResponse;
+  },
+  previewDocument: async (body: FormData): Promise<ExtractionPreview> => {
+    const url = new URL("/api/v1/extraction/preview", baseUrl());
+    let response: Response;
+    try { response = await fetch(url, { method: "POST", cache: "no-store", body }); }
+    catch { throw new ApiError(0, "The local extraction API is unavailable."); }
+    if (!response.ok) {
+      const payload: unknown = await response.json().catch(() => null);
+      const detail = payload && typeof payload === "object" && "detail" in payload ? payload.detail : null;
+      throw new ApiError(response.status, typeof detail === "string" && detail.length <= 300 ? detail : `Extraction preview failed (${response.status}).`);
+    }
+    return await response.json() as ExtractionPreview;
   },
   analyzeEvidence: async (recordId: number, question: string): Promise<AIAnalysisResponse> => {
     const url = new URL("/api/v1/ai/evidence-analysis", baseUrl());

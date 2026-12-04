@@ -30,6 +30,8 @@ The evidence inspector includes an on-demand AI evidence-analysis panel. It is d
 
 Ask AgriIntel is a bounded research workspace. It runs predefined, read-only queries against the local evidence table, supports district and FPO-name scope, returns record/source locators, and visibly labels the response **Offline deterministic**. It is not a general chatbot, does not accept arbitrary SQL, does not call a model, and does not change records.
 
+Sources also links to `/workspace/sources/prepare`, a loopback-only document preparation workbench. It previews registered-source PDF/CSV/XLSX candidates in temporary storage, shows raw and normalized values, field-level quality warnings, locators and reconciliation leads, and clearly labels every result **Not persisted**. It does not expose public uploads, generic PDF/OCR support, automatic imports, merges or model execution. See [document extraction](../docs/document-extraction-workflow.md) and [reconciliation methodology](../docs/record-reconciliation-methodology.md).
+
 Methodology, Research Scope and About are complete public information pages. The scope table is an explicitly dated 3 December 2026 read-only local sample, not a live metric; refresh its source and status counts before reusing it as a later-period statement.
 
 `public/brand/` contains the approved-direction SVG reconstruction. The three locally packaged fonts are licensed under SIL OFL 1.1; redistribution notices are in `public/font-licenses/`. The approved raster references remain design references, not research imagery.

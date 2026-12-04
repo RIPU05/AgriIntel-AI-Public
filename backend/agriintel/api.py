@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 
 from . import imports as source_registry, models, reporting, repository, review, schemas
+from . import document_preview
 from .ai.evidence import EvidenceUnavailable
 from .ai.provider import ProviderFailure
 from .ai.research import ResearchQuery, ResearchQueryError, ResearchResponse, ResearchReadiness, answer as research_answer, readiness as research_readiness
@@ -103,6 +104,37 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             raise HTTPException(422, str(exc)) from exc
         except Exception as exc:
             raise HTTPException(502, "Research query failed without changing research data") from exc
+
+    @app.get("/api/v1/extraction/readiness", response_model=document_preview.ExtractionReadiness)
+    def extraction_readiness(request: Request):
+        client_host = request.client.host if request.client else ""
+        loopback = client_host in {"127.0.0.1", "::1"} or (allow_test_client and client_host == "testclient")
+        return document_preview.readiness(loopback=loopback)
+
+    @app.post("/api/v1/extraction/preview", response_model=document_preview.ExtractionPreview)
+    async def extraction_preview(request: Request, source_id: str = Form(...), document: UploadFile = File(...), session=Depends(get_session)):
+        client_host = request.client.host if request.client else ""
+        loopback = client_host in {"127.0.0.1", "::1"} or (allow_test_client and client_host == "testclient")
+        if not loopback:
+            raise HTTPException(403, "Document preview is available only from the local loopback client")
+        if source_id not in source_registry.SOURCES:
+            raise HTTPException(422, "Registered source context is required")
+        filename = Path(document.filename or "document").name
+        suffix = Path(filename).suffix.lower()
+        maximum = document_preview.MAX_BYTES.get(suffix)
+        if maximum is None:
+            raise HTTPException(422, "Unsupported document type; use PDF, CSV or XLSX")
+        with TemporaryDirectory(prefix="agriintel-preview-") as directory:
+            path = Path(directory) / ("document" + suffix)
+            try:
+                await _save_limited(document, path, maximum)
+                return document_preview.preview(path, filename=filename, source_id=source_id, session=session)
+            except document_preview.PreviewError as exc:
+                session.rollback()
+                raise HTTPException(422, str(exc)) from exc
+            except (BadZipFile, UnicodeError, StopIteration, ValueError) as exc:
+                session.rollback()
+                raise HTTPException(422, "Document could not be safely processed") from exc
 
     @app.get("/api/v1/sources", response_model=list[schemas.SourceOut])
     def sources(session=Depends(get_session)):
