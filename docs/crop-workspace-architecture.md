@@ -30,3 +30,9 @@ The table has semantic headers and a caption; controls are labelled; rows and ev
 ## Rights and limitations
 
 The Rajasthan publication has unresolved redistribution rights. The workspace does not offer crop export, source-document preview, external AI processing, genuine persistence, or productivity/yield claims. Visual cell-by-cell source comparison remains an open research task because the automated PDF browser host could not provide reliable targeted cell inspection.
+
+## 12C.3A responsive refinement
+
+The prior mobile clipping was caused by applying the desktop table's fixed minimum width and split-pane assumptions to narrow viewports. The filter grid also retained multiple columns until too late, while long breadcrumb, notice and evidence strings were not consistently allowed to wrap. The skip link was positioned as focused even when not keyboard-focused.
+
+At widths up to 900px the desktop table and inline inspector are replaced by compact observation records; each record retains district, crop/category, period, production, unit, review status and a link to the full evidence route. Filters and scope metadata stack at 600px, long evidence metadata wraps, and the desktop table remains scrollable only inside its bounded wrapper. The skip link is visually hidden until focus and the crop page main element is focusable after activation. Fingerprints are shortened in the inspector with the complete value available in an accessible disclosure. Browser checks covered 1440, 1280, 1024, 768, 390 and 360px; mobile descendant overflow was absent and desktop table overflow was confined to its intentional wrapper.
