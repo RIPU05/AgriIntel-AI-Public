@@ -30,7 +30,8 @@ def initialize(engine):
     from . import models  # noqa: F401
     # Crop persistence is a separately approved migration; normal startup must not
     # create its table on the genuine legacy database.
-    tables = [table for table in Base.metadata.sorted_tables if table.name != "crop_statistics"]
+    excluded = {"crop_statistics", "market_arrivals", "market_arrival_import_runs"}
+    tables = [table for table in Base.metadata.sorted_tables if table.name not in excluded]
     Base.metadata.create_all(engine, tables=tables)
     with engine.begin() as connection:
         columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(verification_events)")}
@@ -112,6 +113,17 @@ def crop_schema_installed(engine) -> bool:
         return bool(connection.exec_driver_sql(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='crop_statistics'"
         ).scalar())
+
+
+def market_schema_installed(engine) -> bool:
+    with engine.connect() as connection:
+        arrivals = connection.exec_driver_sql(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_arrivals'"
+        ).scalar()
+        runs = connection.exec_driver_sql(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_arrival_import_runs'"
+        ).scalar()
+        return bool(arrivals and runs)
 
 
 def upgrade_crop_schema(engine):

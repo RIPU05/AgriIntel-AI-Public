@@ -53,6 +53,71 @@ class FpoRecord(Base):
     source: Mapped[Source] = relationship()
 
 
+class MarketArrivalImportRun(Base):
+    """Domain-specific import audit for guarded market-arrival persistence."""
+
+    __tablename__ = "market_arrival_import_runs"
+    __table_args__ = (UniqueConstraint("source_id", "input_sha256"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"), nullable=False)
+    input_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    record_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    inserted_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    skipped_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    conflicting_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_information: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[Source] = relationship()
+
+
+class MarketArrival(Base):
+    """Persisted annual district-level market-arrival claim."""
+
+    __tablename__ = "market_arrivals"
+    __table_args__ = (
+        UniqueConstraint("source_id", "claim_sha256"),
+        CheckConstraint("review_status IN ('extracted','needs_review','human_verified','rejected')"),
+        CheckConstraint("geographic_aggregation_level IN ('district','state')"),
+        CheckConstraint("commodity_aggregation_level IN ('individual','published_total')"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"), nullable=False)
+    import_run_id: Mapped[int] = mapped_column(ForeignKey("market_arrival_import_runs.id"), nullable=False)
+    source_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    reference_period: Mapped[str] = mapped_column(String(30), nullable=False)
+    state: Mapped[str] = mapped_column(Text, nullable=False)
+    original_district_label: Mapped[str] = mapped_column(Text, nullable=False)
+    normalized_district_label: Mapped[str] = mapped_column(Text, nullable=False)
+    historical_geographic_scope: Mapped[str] = mapped_column(Text, nullable=False)
+    original_commodity_label: Mapped[str] = mapped_column(Text, nullable=False)
+    normalized_commodity_label: Mapped[str] = mapped_column(Text, nullable=False)
+    commodity_aggregation_level: Mapped[str] = mapped_column(String(30), nullable=False)
+    statistical_measure: Mapped[str] = mapped_column(String(50), nullable=False)
+    original_numeric_value: Mapped[str | None] = mapped_column(Text)
+    parsed_decimal_value: Mapped[Decimal | None] = mapped_column(Numeric(20, 4))
+    original_measurement_unit: Mapped[str | None] = mapped_column(String(50))
+    normalized_unit: Mapped[str | None] = mapped_column(String(50))
+    geographic_aggregation_level: Mapped[str] = mapped_column(String(30), nullable=False)
+    physical_pdf_page: Mapped[int] = mapped_column(Integer, nullable=False)
+    printed_page: Mapped[int] = mapped_column(Integer, nullable=False)
+    table_identifier: Mapped[str] = mapped_column(String(100), nullable=False)
+    table_title: Mapped[str] = mapped_column(Text, nullable=False)
+    section_title: Mapped[str] = mapped_column(Text, nullable=False)
+    row_locator: Mapped[str] = mapped_column(Text, nullable=False)
+    column_locator: Mapped[str] = mapped_column(Text, nullable=False)
+    logical_cell_key: Mapped[str] = mapped_column(String(500), nullable=False)
+    raw_values: Mapped[dict] = mapped_column(JSON, nullable=False)
+    extraction_warnings: Mapped[list] = mapped_column(JSON, nullable=False)
+    quality_issues: Mapped[list] = mapped_column(JSON, nullable=False)
+    review_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    claim_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    source: Mapped[Source] = relationship()
+    import_run: Mapped[MarketArrivalImportRun] = relationship()
+
+
 class ImportRun(Base):
     __tablename__ = "import_runs"
     __table_args__ = (UniqueConstraint("source_id", "input_sha256"),)

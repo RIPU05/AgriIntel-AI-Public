@@ -242,3 +242,78 @@ class CropPublishedTotalOut(BaseModel):
     evidence_page: int
     row_locator: str
     column_locator: str
+
+
+MarketGeography = Literal["district", "state", "all"]
+MarketCategoryLevel = Literal["individual", "combined", "all"]
+
+
+class MarketReadiness(BaseModel):
+    state: Literal["market_schema_not_installed", "empty", "synthetic_test_dataset", "authorized_genuine_dataset", "restricted_dataset_access", "database_unavailable", "incompatible_schema"]
+    schema_installed: bool
+    observation_count: int
+    data_context: Literal["none", "synthetic", "genuine_restricted", "genuine_authorized"]
+    writes_enabled: bool
+    prerequisites: list[str]
+
+
+class MarketArrivalOut(BaseModel):
+    id: int
+    source_id: str
+    source_title: str
+    publisher: str
+    original_url: str
+    source_sha256: str
+    reference_period: str
+    state: str
+    original_district_label: str
+    normalized_district_label: str
+    historical_geographic_scope: str
+    original_commodity_label: str
+    normalized_commodity_label: str
+    commodity_aggregation_level: Literal["individual", "published_total"]
+    statistical_measure: str
+    original_numeric_value: str | None
+    parsed_decimal_value: Decimal | None
+    original_measurement_unit: str | None
+    normalized_unit: str | None
+    geographic_aggregation_level: Literal["district", "state"]
+    physical_pdf_page: int
+    printed_page: int
+    table_identifier: str
+    table_title: str
+    section_title: str
+    row_locator: str
+    column_locator: str
+    extraction_warnings: list[str]
+    quality_issues: list[str]
+    review_status: ReviewStatusFilter
+
+
+class MarketCoverageOut(BaseModel):
+    values: list[str]
+
+
+class MarketStatisticsOut(BaseModel):
+    observation_count: int
+    district_coverage: int
+    commodity_coverage: int
+    reference_period_coverage: int
+    unresolved_value_count: int
+    review_status_counts: dict[str, int]
+    compatible_district_comparisons: list[dict]
+    published_total_comparisons: list[dict]
+    filters: dict[str, str | None]
+    limitations: list[str]
+
+
+class MarketPublishedTotalOut(BaseModel):
+    commodity_label: str
+    value: Decimal | None
+    original_numeric_value: str | None
+    unit: str | None
+    reference_period: str
+    source_id: str
+    evidence_page: int
+    row_locator: str
+    column_locator: str

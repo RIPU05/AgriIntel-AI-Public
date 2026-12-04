@@ -32,3 +32,7 @@ This contract describes unpersisted candidates produced by [market_arrival_extra
 | `quality_issues` | Review issues | Reserved for explicit source/quality findings; not silently discarded |
 
 The contract intentionally has no market-yard ID, daily date, minimum/maximum/modal price, currency, variety, grade, current district ID, or human-verification status. Those fields are unsupported by this source section.
+
+## Persisted fields added in 12D.2B
+
+The separate `market_arrivals` table adds an observation ID, shared `source_id`, domain-specific `import_run_id`, `source_sha256`, `logical_cell_key`, `raw_values`, `review_status`, `claim_sha256`, and `created_at`. `market_arrival_import_runs` records input fingerprint, record/inserted/skipped/conflicting counts and import timestamp. These are persistence-audit fields, not new scientific measurements.

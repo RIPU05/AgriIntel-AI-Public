@@ -126,3 +126,32 @@ def crop_query(*, district=None, crop=None, category=None, reference_period=None
     if review_status:
         query = query.where(models.CropStatistic.review_status == review_status)
     return query.order_by(models.CropStatistic.id)
+
+
+def market_arrival_query(*, district=None, commodity=None, category=None, reference_period=None,
+                         unit=None, statistical_measure=None, source_id=None,
+                         geography="district", review_status=None, category_level="all"):
+    query = select(models.MarketArrival).join(models.Source)
+    if geography != "all":
+        query = query.where(models.MarketArrival.geographic_aggregation_level == geography)
+    if category_level == "individual":
+        query = query.where(models.MarketArrival.commodity_aggregation_level == "individual")
+    elif category_level == "combined":
+        query = query.where(models.MarketArrival.commodity_aggregation_level == "published_total")
+    if district:
+        query = query.where(models.MarketArrival.normalized_district_label == district)
+    if commodity:
+        query = query.where(models.MarketArrival.normalized_commodity_label == commodity)
+    if category:
+        query = query.where(models.MarketArrival.normalized_commodity_label == category)
+    if reference_period:
+        query = query.where(models.MarketArrival.reference_period == reference_period)
+    if unit:
+        query = query.where(models.MarketArrival.normalized_unit == unit)
+    if statistical_measure:
+        query = query.where(models.MarketArrival.statistical_measure == statistical_measure)
+    if source_id:
+        query = query.where(models.MarketArrival.source_id == source_id)
+    if review_status:
+        query = query.where(models.MarketArrival.review_status == review_status)
+    return query.order_by(models.MarketArrival.id)
