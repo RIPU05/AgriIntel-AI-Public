@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from agriintel import models
 from agriintel.ai import prompts
 from agriintel.ai.evidence import EvidenceUnavailable, build_context
+from agriintel.ai.evaluation import EvaluationConfig, EvaluationRunner
 from agriintel.ai.provider import OpenAIProvider, ProviderFailure, ProviderResult, TestProvider
 from agriintel.ai.schemas import Analysis, EvidenceContext, Fact, Finding
 from agriintel.ai.validation import InvalidAnalysis, validate_grounding
@@ -167,13 +168,40 @@ def test_openai_adapter_contract_without_network():
         def parse(self, **kwargs):
             calls.append(kwargs)
             return type("FakeResponse", (), {"status": "completed", "output_parsed": analysis,
-                "usage": type("Usage", (), {"input_tokens": 30, "output_tokens": 15})()})()
+                "usage": type("Usage", (), {"input_tokens": 30, "output_tokens": 15,
+                    "output_tokens_details": type("Details", (), {"reasoning_tokens": 4})()})()})()
     adapter = OpenAIProvider(api_key="synthetic-not-a-real-key")
     adapter.client = type("FakeClient", (), {"responses": FakeResponses()})()
     result = adapter.analyze(context, "What is supported?", "gpt-6-luna")
-    assert result.input_tokens == 30 and result.output_tokens == 15
+    assert result.input_tokens == 30 and result.output_tokens == 15 and result.reasoning_tokens == 4
     assert calls[0]["store"] is False
     assert calls[0]["max_output_tokens"] == 900
     assert calls[0]["text_format"] is Analysis
     assert calls[0]["model"] == "gpt-6-luna"
     assert "tools" not in calls[0]
+
+
+def test_evaluation_runner_defaults_to_report_only_without_provider_call():
+    fixture = Path(__file__).parent / "fixtures/ai_live_evaluation.json"
+    runner = EvaluationRunner(fixture, EvaluationConfig())
+    report = runner.run()
+    assert report["mode"] == "dry-run"
+    assert report["case_count"] == 12
+    assert all(case["actual_behavior"] is None for case in report["cases"])
+
+
+def test_evaluation_runner_fixture_mode_is_bounded_and_synthetic_only():
+    fixture = Path(__file__).parent / "fixtures/ai_live_evaluation.json"
+    config = EvaluationConfig(fixture_mode=True, synthetic_processing_authorized=True, dry_run=False)
+    report = EvaluationRunner(fixture, config).run()
+    assert report["mode"] == "fixture"
+    assert report["actual_cost_usd"] == 0
+    assert all(case["actual_behavior"] is not None for case in report["cases"])
+
+
+def test_evaluation_runner_live_mode_requires_both_authorizations():
+    fixture = Path(__file__).parent / "fixtures/ai_live_evaluation.json"
+    config = EvaluationConfig(dry_run=False, paid_calls_authorized=True,
+                              synthetic_processing_authorized=False)
+    with pytest.raises(PermissionError, match="authorization"):
+        EvaluationRunner(fixture, config).run()

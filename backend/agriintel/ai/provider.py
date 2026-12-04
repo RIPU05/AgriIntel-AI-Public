@@ -14,6 +14,7 @@ class ProviderResult:
     analysis: Analysis
     input_tokens: int | None = None
     output_tokens: int | None = None
+    reasoning_tokens: int | None = None
 
 
 class TestProvider:
@@ -65,5 +66,7 @@ class OpenAIProvider:
         if response.status != "completed" or response.output_parsed is None:
             raise ProviderFailure("Model did not return a completed structured analysis")
         usage = response.usage
+        output_details = getattr(usage, "output_tokens_details", None)
         return ProviderResult(response.output_parsed,
-            getattr(usage, "input_tokens", None), getattr(usage, "output_tokens", None))
+            getattr(usage, "input_tokens", None), getattr(usage, "output_tokens", None),
+            getattr(output_details, "reasoning_tokens", None))
