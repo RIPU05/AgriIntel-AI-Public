@@ -1,0 +1,9 @@
+# AgriIntel AI — Codex competition evidence pack
+
+This is a **public-safe, repository-backed evidence index**, not a raw chat export or the final submission. Start with [lifecycle coverage](./lifecycle-evidence.md), then [capabilities](./codex-capabilities.md), [engineering cases](./engineering-case-studies.md), [working result](./working-result.md), [model/effort evidence](./model-reasoning-log.md), the [judging matrix](./judging-criteria-matrix.md) and [submission checklist](./submission-checklist.md).
+
+**Evidence hierarchy:** committed code/tests and `git show <hash>` are strongest for implementation; recorded test commands/results in the [development log](../../docs/development-log.md) and [lifecycle tracker](../lifecycle-tracker.md) support validation; summarized browser actions are narrower than independently approved screenshots. Owner decisions, official source documents and external tools are distinguished from Codex-generated changes. The eight stage names used here are a **provisional project framework**, not verified official competition terminology.
+
+The confirmed working release is a [runnable, fictional synthetic demo](../../docs/competition-demo.md). The genuine database is restricted, contains only a small historical FPO sample and is **not** a competition data asset. [Source rights](../../docs/source-rights-register.md) and [release readiness](../../docs/release-readiness.md) block public genuine-data publication. One authorized synthetic OpenAI smoke request returned HTTP 401 before a model response; it is **not** evidence of live model quality.
+
+No API credential, password/hash, private source PDF/workbook, personal contact, row-level genuine research value, absolute local path, raw conversation or unapproved screenshot is included. Verify references from the repository root with `git show <hash>` and the link audit described in the [submission checklist](./submission-checklist.md). No official score is claimed.

@@ -27,4 +27,4 @@ Each factual claim should retain the original URL or uploaded-file identifier, p
 4. Are conflicting sources preserved?
 5. Has a human reviewer inspected the evidence before verification?
 
-The implemented local review state machine, correction policy, duplicate safeguards and event fields are specified in [verification workflow](./verification-workflow.md). Reviewer names are self-reported until authentication exists. A human review decision never changes the original raw row or source identity.
+The implemented local review state machine, correction policy, duplicate safeguards and event fields are specified in [verification workflow](./verification-workflow.md). New authenticated review decisions derive operator identity from the server session; historical self-reported entries remain unchanged. A human review decision never changes the original raw row or source identity.
