@@ -14,5 +14,6 @@ This edition preserves the authentic development chronology at milestone level w
 - **Milestone 16 (2026-12-05):** prepared the Codex competition evidence pack and recorded evidence limitations.
 - **Milestone 17 (2026-12-05):** completed publication audit and runnable-release validation; detailed source-derived content was not carried forward.
 - **Final publication remediation (2026-12-05):** recorded owner decisions, excluded uncleared source-derived materials from reachable history, preserved safe methods/citations/engineering and competition evidence, and revalidated the local synthetic release.
+- **Phase 18B — 2026-12-05:** added the reviewable GitHub Actions validation workflow on `competition/ci-validation`. Local validation passed with 119 backend tests, `pip check`, 268 fictional fixture records, frontend typecheck, ESLint, and production build. No GitHub Actions run has occurred yet; the workflow remains unpushed for Phase 18C review.
 
 Dates and event order above are drawn from contemporaneous tracker headings and commit history. This summary does not recreate omitted source findings or claim any unrecorded activity. The official competition stage terminology is in the [evidence pack lifecycle map](../evidence/competition/lifecycle-evidence.md); older labels remain in this development record where they are authentic milestone names.
