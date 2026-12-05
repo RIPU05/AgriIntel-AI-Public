@@ -246,10 +246,10 @@ export interface InfrastructureQuery {
   unit?: string; geography?: string; project_status?: string; limit?: number; offset?: number;
 }
 export type ResearchIntent = "record_discovery" | "name_search" | "district_comparison" | "review_distribution" | "unresolved_values" | "source_provenance" | "potential_duplicates" | "dataset_limitations" | "evidence_inspection" | "research_gaps" | "unsupported";
-export interface ResearchReference { record_id: number; source_id: string; label: string; locator: string; }
+export interface ResearchReference { domain: "fpo" | "crop" | "market" | "warehouse" | "cold_storage" | "project"; record_id: number; source_id: string; label: string; locator: string; }
 export interface ResearchFinding { kind: "observation" | "limitation" | "unresolved" | "recommendation"; text: string; references: ResearchReference[]; }
 export interface ResearchMetric { label: string; value: number; note: string | null; }
-export interface ResearchReadiness { enabled: boolean; response_mode: "deterministic_offline"; model_dependent_available: boolean; dataset_scope: string; capabilities: string[]; limitations: string[]; }
+export interface ResearchReadiness { enabled: boolean; response_mode: "deterministic_offline"; model_dependent_available: boolean; dataset_scope: string; data_context: "genuine" | "synthetic" | "mixed" | "empty"; capabilities: string[]; limitations: string[]; }
 export interface ResearchResponse {
   question: string; intent: ResearchIntent; response_mode: "deterministic_offline" | "test_provider" | "live_model"; abstained: boolean;
   answer_summary: string; findings: ResearchFinding[]; metrics: ResearchMetric[]; evidence_references: ResearchReference[];

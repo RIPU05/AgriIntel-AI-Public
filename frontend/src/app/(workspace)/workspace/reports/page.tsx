@@ -4,24 +4,25 @@ import { ReportDownload } from "@/components/report-download";
 import { ApiError, researchApi, type ReportQuery } from "@/lib/api";
 import { parseWorkspaceQuery, type RawSearchParams } from "@/lib/workspace-query";
 
-export const metadata = { title: "Historical research reports" };
+export const metadata = { title: "Historical FPO research reports" };
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const parsed = parseWorkspaceQuery(await searchParams);
   const query: ReportQuery = { search: parsed.search, district: parsed.district, review_status: parsed.review_status };
-  const [summaryResult, readinessResult, districtResult, catalogueResult, importsResult] = await Promise.allSettled([
+  const [summaryResult, readinessResult, districtResult, catalogueResult, importsResult, researchReadinessResult] = await Promise.allSettled([
     researchApi.reportSummary(query), researchApi.exportReadiness(), researchApi.districts(),
-    researchApi.sourceCatalogue(), researchApi.importHistory(),
+    researchApi.sourceCatalogue(), researchApi.importHistory(), researchApi.researchReadiness(),
   ]);
   const summary = summaryResult.status === "fulfilled" ? summaryResult.value : null;
   const readiness = readinessResult.status === "fulfilled" ? readinessResult.value : null;
+  const synthetic = researchReadinessResult.status === "fulfilled" && researchReadinessResult.value.data_context === "synthetic";
   const districts = districtResult.status === "fulfilled" ? districtResult.value : [];
   const sources = catalogueResult.status === "fulfilled" ? catalogueResult.value : [];
   const imports = importsResult.status === "fulfilled" ? importsResult.value : [];
   const selected = Boolean(query.search || query.district || query.review_status);
   const failure = summaryResult.status === "rejected" ? summaryResult.reason : null;
-  return <main id="main" className="workspace-page content-container reports-page"><div className="workspace-intro"><span className="eyebrow"><span className="eyebrow-rule" />Research workspace / output</span><h1>Research reports</h1><p>Describe the selected historical rows, then prepare a provenance-preserving local file where export is permitted.</p></div>
-    <ScopeDisclosure>Counts are source-backed research <strong>rows</strong>, not confirmed unique organizations or current FPO coverage. Source redistribution rights are unresolved; genuine-data downloads are disabled.</ScopeDisclosure>
+  return <main id="main" className="workspace-page content-container reports-page"><div className="workspace-intro"><span className="eyebrow"><span className="eyebrow-rule" />Research workspace / output</span><h1>FPO research reports</h1><p>Describe selected historical FPO rows, then prepare a provenance-preserving local file where export is permitted.</p></div>
+    <ScopeDisclosure>This report covers FPO rows only; crop, market and infrastructure observations are not included. Counts are source-backed research <strong>rows</strong>, not confirmed unique organizations or current FPO coverage. Source redistribution rights are unresolved; genuine-data downloads are disabled.</ScopeDisclosure>{synthetic && <div className="synthetic-banner" role="status"><strong>SYNTHETIC DEMONSTRATION DATA</strong><span>Fictional FPO report scope; no genuine export is enabled.</span></div>}
     <form action="/workspace/reports" method="get" className="report-filters" aria-label="Report scope">
       <label className="field">FPO name search<input type="search" name="search" defaultValue={query.search || ""} maxLength={200} placeholder="Normalized FPO name" /></label>
       <label className="field">District<select name="district" defaultValue={query.district || ""}><option value="">All districts</option>{districts.map(district => <option value={district} key={district}>{district}</option>)}{query.district && !districts.includes(query.district) && <option value={query.district}>{query.district}</option>}</select></label>

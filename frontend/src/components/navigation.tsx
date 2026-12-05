@@ -41,7 +41,7 @@ export function PublicFooter() {
           <PublicNavLink href="/about">About</PublicNavLink>
           <PublicNavLink href="/workspace/explore">Workspace</PublicNavLink>
         </nav>
-        <p className="footer-boundary">Historical FPO research is the first local domain. AgriIntel AI is not a public live service, current FPO directory, or automatically verified platform.</p>
+        <p className="footer-boundary">Historical evidence spans four scoped research domains, subject to each dataset&apos;s availability. AgriIntel AI is not a public live service, current facility directory, or automatically verified platform.</p>
       </div>
       <small>AgriIntel AI · Research prototype</small>
     </footer>
@@ -62,7 +62,7 @@ const workspaceItems = [
 export function WorkspaceNavigation() {
   return (
     <div className="workspace-nav-shell">
-      <div className="workspace-nav-brand"><BrandLogo /><span>Research workspace / historical FPO records</span></div>
+      <div className="workspace-nav-brand"><BrandLogo /><span>Research workspace / historical evidence</span></div>
       <nav className="workspace-nav" aria-label="Research workspace">
         {workspaceItems.map(({ href, label }) => <WorkspaceNavLink key={href} href={href}>{label}</WorkspaceNavLink>)}
       </nav>

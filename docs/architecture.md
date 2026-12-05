@@ -1,44 +1,38 @@
-# Architecture
+# Research architecture
 
-> Status: local API, persistence and evidence-based review implemented; dashboard, authentication, broader domain entities and PostgreSQL remain planned.
+> Status: four standalone research domains are implemented. Product feature scope is frozen. Genuine data activation, source-rights decisions, authentication and deployment are not part of Milestone 12E.
 
 ## Implemented boundaries
 
-- `agriintel.api`: versioned HTTP routes and bounded multipart uploads; no arbitrary server paths.
-- `agriintel.database` and `agriintel.models`: SQLite configuration and relational tables.
-- `agriintel.schemas`: Pydantic API representations.
-- `agriintel.repository`: source verification, atomic import and deterministic queries.
-- `agriintel.imports`, `pdf_extract`, and existing CLIs: unchanged extraction, review and XLSX workflow.
-- `agriintel.db_cli`: local reviewed-file-to-database command.
-- `agriintel.review`: centralized review state machine, evidence checks and atomic decisions.
-- `agriintel.review_migration`: explicit, backed-up upgrade for the existing SQLite schema.
-- `agriintel.crop_migration` and `crop_persistence`: explicit crop-schema installation and two-gate, idempotent persistence; neither runs automatically.
-
-The registered PDF SHA-256 is checked before parsing. A single transaction persists source, exact new claims and import run; failures roll back. Exact same input hash returns its existing run. Changed files preserve differing raw claims at the same locator and flag deterministic candidates. Review decisions and normalized corrections are atomic with immutable raw source fields and append-only events. All APIs are local development surfaces, with no authentication or production deployment hardening.
+- The Next.js workspace provides FPO, Crop, Market and Infrastructure Intelligence as separate views. Warehouse directory, historical cold-storage statistics and infrastructure projects remain separate observation families within Infrastructure.
+- FastAPI exposes bounded read-only research APIs, readiness states and provenance-bearing details for each domain. The shared `sources` table retains publisher, title, original URL, retrieval and publication dates when available, reference-period notes and fingerprint. Source registration or extraction is not persistence or verification.
+- Ask AgriIntel uses fixed deterministic SQLAlchemy query shapes against installed local tables. It routes citations to each domain's existing evidence detail page. It never calls a model, writes a record, generates SQL from the question, or merges statistical measures.
+- Review states distinguish extracted, needs-review, human-verified and rejected claims. An extracted row is not a verified organization or facility.
+- Existing reports and CSV/XLSX export remain **FPO-only** and retain their established rights and genuine-data restrictions. No cross-domain report or new format was added.
+- Crop, market and infrastructure schema installation requires explicit guarded migrations and never runs at ordinary startup. The genuine database currently has 15 FPO records and none of those three schemas.
 
 ~~~mermaid
 flowchart LR
-    U[Researcher] --> N[Next.js dashboard]
-    N --> A[FastAPI backend]
-    A --> I[Ingestion modules]
-    I --> X[Extraction modules]
-    X --> Z[Normalization]
-    Z --> P[Provenance and evidence tracking]
-    P --> H[Human verification workflow]
-    H --> D[(SQLite database)]
-    D --> Q[Search and review API]
-    Q --> N
-    D --> E[CSV / XLSX export]
+    UI[Existing workspaces and Ask] --> API[FastAPI read-only research APIs]
+    API --> FPO[(FPO rows)]
+    API --> CROP[(Crop observations)]
+    API --> MARKET[(Market arrivals)]
+    API --> INFRA[(Infrastructure observations)]
+    FPO & CROP & MARKET & INFRA --> SOURCE[(Shared source registry)]
+    FPO --> REPORT[Existing FPO-only reports]
 ~~~
 
-## Planned boundaries
+## Evidence and availability
 
-- Next.js dashboard: source management, search, evidence review, and export controls.
-- FastAPI backend: validation and domain/review APIs implemented; export orchestration planned.
-- Ingestion/extraction: permitted uploads, official downloads, and narrowly scoped adapters; no unauthorized scraping.
-- Normalization: district, entity, crop, commodity, unit, and date normalization while preserving raw values.
-- Provenance: source metadata, evidence locations, retrieval dates, and audit events.
-- Human verification: explicit reviewer decisions implemented locally; authenticated identity planned.
-- SQLite: initial local persistence; PostgreSQL remains a later migration option.
+The deterministic query layer checks whether each domain schema exists and contains rows before querying it. A missing or empty dataset is disclosed, not searched or replaced by synthetic data. Responses retain source IDs and page/row locators; the existing detail routes expose fuller provenance. Synthetic-only databases receive a visible disclosure in Ask. Numeric observations are presented as original strings, not combined into new cross-domain totals. Units, periods, district boundaries and independent claims remain distinct. Current operation, shortages, surplus, ratios and investment conclusions are unsupported.
 
-The diagram remains a target-state view: Next.js, generalized normalization and UI-linked export are not yet implemented.
+## Stabilization backlog — not new feature scope
+
+- Audit crop SQLite numeric precision and market exact-Decimal schema compatibility without losing original text.
+- Review conflicting-claim aggregation and comparability rules; preserve independent source claims.
+- Make synthetic source metadata reproducible and verify fixture counts across test runs.
+- Resolve integrated-browser screenshot reliability, DevTools console errors/warnings, populated mobile visual verification and populated pagination-next checks.
+- Resolve source reuse/redistribution and external-processing rights, the MoFPI fingerprint discrepancy and authorization for genuine crop, market and infrastructure dataset activation.
+- Complete any deferred live AI evaluation only under separate explicit authorization; no external AI request is part of this integration.
+
+The [research methodology](./research-methodology.md), [source rights register](./source-rights-register.md), [AI architecture](./ai-intelligence-architecture.md) and domain-specific architecture documents remain the detailed authorities for those boundaries.

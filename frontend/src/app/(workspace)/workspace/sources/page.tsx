@@ -15,18 +15,19 @@ const leads = [
 
 export default async function SourcesPage({ searchParams }: { searchParams: Promise<{ import_run?: string; reused?: string }> }) {
   const params = await searchParams;
-  const [catalogueResult, persistedResult, historyResult] = await Promise.allSettled([
-    researchApi.sourceCatalogue(), researchApi.sources(), researchApi.importHistory(),
+  const [catalogueResult, persistedResult, historyResult, researchReadinessResult] = await Promise.allSettled([
+    researchApi.sourceCatalogue(), researchApi.sources(), researchApi.importHistory(), researchApi.researchReadiness(),
   ]);
   const catalogue = catalogueResult.status === "fulfilled" ? catalogueResult.value : [];
   const persisted = persistedResult.status === "fulfilled" ? persistedResult.value : [];
   const history = historyResult.status === "fulfilled" ? historyResult.value : [];
+  const synthetic = researchReadinessResult.status === "fulfilled" && researchReadinessResult.value.data_context === "synthetic";
   const readinessResult = catalogue.length ? await Promise.allSettled(catalogue.map(source => researchApi.ingestionReadiness(source.id))) : [];
   const readinessById = Object.fromEntries(catalogue.map((source, index) => [source.id, readinessResult[index]?.status === "fulfilled" ? readinessResult[index].value : null]));
   const confirmedRunId = Number(params.import_run);
   const confirmedRun = Number.isSafeInteger(confirmedRunId) && confirmedRunId > 0 ? history.find(run => run.id === confirmedRunId) : undefined;
   return <main id="main" className="workspace-page content-container sources-page"><div className="workspace-intro"><span className="eyebrow"><span className="eyebrow-rule" />Research workspace / provenance</span><h1>Source catalogue</h1><p>See what is registered, what is persisted, and which local import path is actually supported.</p></div>
-    <ScopeDisclosure>Registered does not mean imported. An audited discovery lead is not an extraction adapter. This is a historical local research prototype, not a live source directory.</ScopeDisclosure>
+    <ScopeDisclosure>Registered does not mean imported. The current ingestion registry is FPO-only; source identities for other domains appear in their evidence details when those datasets are available. An audited discovery lead is not an extraction adapter. This is a historical local research prototype, not a live source directory.</ScopeDisclosure>{synthetic && <div className="synthetic-banner" role="status"><strong>SYNTHETIC DEMONSTRATION DATA</strong><span>Persisted source identities in this isolated database are fictional.</span></div>}
     <p className="source-preparation-link"><Link href="/workspace/sources/prepare">Prepare a document for read-only extraction preview →</Link></p>
     {confirmedRun && <p className="source-import-success" role="status">Import run {confirmedRun.id} confirmed by the API{params.reused === "1" ? " (existing identical run reused)" : ""}: {confirmedRun.record_count} processed, {confirmedRun.inserted_count} inserted, {confirmedRun.skipped_count} skipped. Isolated test copy only.</p>}
     <section className="source-section" aria-labelledby="registered-heading"><div className="source-section__head"><span>01 / Registry</span><h2 id="registered-heading">Registered research source</h2><p>Capabilities below come from the backend source registry, not from a successful import.</p></div>

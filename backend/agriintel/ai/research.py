@@ -7,6 +7,7 @@ references expose locators, not stored source excerpts.
 from __future__ import annotations
 
 from collections import Counter
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -14,6 +15,18 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import models, repository
+from ..database import crop_schema_installed, infrastructure_schema_installed, market_schema_installed
+
+ResearchDomain = Literal["fpo", "crop", "market", "warehouse", "cold_storage", "project"]
+DOMAIN_LABELS: dict[ResearchDomain, str] = {
+    "fpo": "FPO", "crop": "Crop", "market": "Market", "warehouse": "Warehouse directory",
+    "cold_storage": "Historical cold-storage", "project": "Infrastructure project",
+}
+DOMAIN_MODELS = {
+    "fpo": models.FpoRecord, "crop": models.CropStatistic, "market": models.MarketArrival,
+    "warehouse": models.InfrastructureWarehouse,
+    "cold_storage": models.InfrastructureColdStorageStatistic, "project": models.InfrastructureProject,
+}
 
 ResearchIntent = Literal[
     "record_discovery", "name_search", "district_comparison", "review_distribution",
@@ -45,6 +58,7 @@ class ResearchQuery(BaseModel):
 
 
 class ResearchReference(BaseModel):
+    domain: ResearchDomain = "fpo"
     record_id: int
     source_id: str
     label: str
@@ -82,6 +96,7 @@ class ResearchReadiness(BaseModel):
     response_mode: Literal["deterministic_offline"]
     model_dependent_available: bool
     dataset_scope: str
+    data_context: Literal["genuine", "synthetic", "mixed", "empty"]
     capabilities: list[str]
     limitations: list[str]
 
@@ -94,7 +109,7 @@ BASE_LIMITATIONS = [
     "Rows are research claims, not confirmed unique organizations.",
     "Historical listings do not establish current operation.",
     "Extracted does not mean human verified.",
-    "This dataset does not contain crop production, market prices or infrastructure measures.",
+    "FPO rows do not themselves contain crop production, market arrivals or infrastructure measurements.",
 ]
 
 FOLLOWUPS = [
@@ -105,26 +120,59 @@ FOLLOWUPS = [
 ]
 
 
-def readiness() -> ResearchReadiness:
+def _availability(session: Session) -> dict[ResearchDomain, tuple[str, int]]:
+    bind = session.get_bind()
+    infrastructure_installed = infrastructure_schema_installed(bind)
+    installed = {
+        "fpo": True,
+        "crop": crop_schema_installed(bind),
+        "market": market_schema_installed(bind),
+        "warehouse": infrastructure_installed,
+        "cold_storage": infrastructure_installed,
+        "project": infrastructure_installed,
+    }
+    availability: dict[ResearchDomain, tuple[str, int]] = {}
+    for domain, model in DOMAIN_MODELS.items():
+        if not installed[domain]:
+            availability[domain] = ("schema not installed", 0)
+            continue
+        count = session.scalar(select(func.count()).select_from(model)) or 0
+        availability[domain] = ("available" if count else "empty", count)
+    return availability
+
+
+def readiness(session: Session) -> ResearchReadiness:
+    availability = _availability(session)
+    source_ids = session.scalars(select(models.Source.id)).all()
+    synthetic = sum(source_id.startswith("synthetic_") for source_id in source_ids)
+    context = ("empty" if not source_ids else "synthetic" if synthetic == len(source_ids)
+               else "mixed" if synthetic else "genuine")
+    scope = "; ".join(f"{DOMAIN_LABELS[domain]}: {state} ({count} stored {'row' if count == 1 else 'rows'})"
+                      for domain, (state, count) in availability.items())
     return ResearchReadiness(
         enabled=True,
         response_mode="deterministic_offline",
         model_dependent_available=False,
-        dataset_scope="Selected historical FPO source rows in the local SQLite database",
+        dataset_scope=scope,
+        data_context=context,
         capabilities=[
             "Search records by normalized FPO name",
             "Filter and compare district-level research rows",
             "Summarize review status and unresolved values",
             "Inspect source provenance and evidence locators",
             "Identify potential duplicate or conflicting rows",
+            "Inspect separately stored crop, market, warehouse, cold-storage and project observations when available",
         ],
-        limitations=[*BASE_LIMITATIONS, "Live OpenAI evaluation is deferred; no external model call is made."],
+        limitations=[f"{DOMAIN_LABELS[domain]} dataset unavailable: {state}."
+                     for domain, (state, _) in availability.items() if state != "available"]
+                    + ["Historical observations across domains are not directly comparable; no cross-domain totals or ratios are calculated.",
+                       "Live OpenAI evaluation is deferred; no external model call is made."],
     )
 
 
 def _intent(question: str, query: ResearchQuery) -> ResearchIntent:
     text = question.lower()
-    if any(term in text for term in ("market price", "crop production", "yield", "infrastructure", "currently operating")):
+    if any(term in text for term in ("market price", "yield", "currently operating")):
         return "unsupported"
     if any(term in text for term in ("limitation", "coverage", "what information needs", "gap")):
         return "research_gaps" if "gap" in text or "needs" in text else "dataset_limitations"
@@ -157,12 +205,183 @@ def _matching_total(session: Session, *, district: str | None, review_status: st
     return session.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
 
 
+def _requested_domains(question: str) -> list[ResearchDomain]:
+    text = question.lower()
+    selected: set[ResearchDomain] = set()
+    if any(term in text for term in ("fpo", "cooperative", "registration date", "organization")):
+        selected.add("fpo")
+    if any(term in text for term in ("crop", "production")):
+        selected.add("crop")
+    if any(term in text for term in ("market", "arrival", "mandi")):
+        selected.add("market")
+    if "warehouse" in text:
+        selected.add("warehouse")
+    if any(term in text for term in ("cold storage", "cold-storage", "storage capacity", "capacity utilization")):
+        selected.add("cold_storage")
+    if "project" in text:
+        selected.add("project")
+    if "infrastructure" in text and not selected.intersection({"warehouse", "cold_storage", "project"}):
+        selected.update(("warehouse", "cold_storage", "project"))
+    if not selected and any(term in text for term in ("available domains", "domains are available", "all domains", "agricultural sources", "sources are available")):
+        selected.update(DOMAIN_LABELS)
+    return [domain for domain in DOMAIN_LABELS if domain in selected]
+
+
+def _domain_rows(session: Session, domain: ResearchDomain, query: ResearchQuery, limit: int):
+    model = DOMAIN_MODELS[domain]
+    statement = select(model).order_by(model.id)
+    if query.district:
+        column = {
+            "fpo": models.FpoRecord.district,
+            "crop": models.CropStatistic.normalized_district_name,
+            "market": models.MarketArrival.normalized_district_label,
+            "warehouse": models.InfrastructureWarehouse.normalized_district_label,
+            "cold_storage": models.InfrastructureColdStorageStatistic.district,
+            "project": models.InfrastructureProject.normalized_district_label,
+        }[domain]
+        statement = statement.where(column == query.district)
+    if query.review_status:
+        statement = statement.where(model.review_status == query.review_status)
+    if domain == "fpo" and query.search:
+        statement = repository.record_query(district=query.district, review_status=query.review_status,
+                                            search=query.search)
+    if domain == "crop":
+        statement = statement.where(models.CropStatistic.statistical_measure == "production")
+    count = session.scalar(select(func.count()).select_from(statement.order_by(None).subquery())) or 0
+    return count, session.scalars(statement.limit(limit)).all()
+
+
+def _raw(value: str | None, parsed: str | None = None) -> str:
+    if value is None or value == "":
+        return "not reported"
+    if parsed is None and value in {"-", "—", "NA", "N/A"}:
+        return f"unresolved ({value})"
+    return value
+
+
+def _domain_finding(session: Session, domain: ResearchDomain, row) -> tuple[ResearchFinding, ResearchReference]:
+    if domain == "fpo":
+        label = row.normalized_fpo_name or row.raw_fpo_name or f"FPO row {row.id}"
+        locator = f"Page {row.evidence_page}, row {row.evidence_row}"
+        detail = f"Historical FPO listing in {row.district or 'district not reported'}; registration date {_raw(row.raw_registration_date)}."
+    elif domain == "crop":
+        label = row.normalized_crop_name
+        locator = f"Physical page {row.physical_pdf_page}, {row.row_locator}, {row.column_locator}"
+        detail = (f"Crop production observation: {label}, {row.normalized_district_name}, {row.reference_period}, "
+                  f"{_raw(row.original_numeric_value, str(row.parsed_numeric_value) if row.parsed_numeric_value is not None else None)} "
+                  f"{row.original_unit or 'unit not reported'}; {row.row_type} scope.")
+    elif domain == "market":
+        label = row.normalized_commodity_label
+        locator = f"Physical page {row.physical_pdf_page}, {row.row_locator}, {row.column_locator}"
+        detail = (f"Historical market arrival: {label}, {row.original_district_label}, {row.reference_period}, "
+                  f"{_raw(row.original_numeric_value, row.parsed_decimal_text)} {row.original_measurement_unit or 'unit not reported'}; "
+                  f"{row.geographic_aggregation_level} scope, historical boundary {row.historical_geographic_scope}.")
+    elif domain == "warehouse":
+        label = row.original_warehouse_location or "Warehouse location not reported"
+        locator = row.evidence_locator
+        detail = (f"Warehouse directory entry: {label}, {row.original_district_label or 'district not reported'}; "
+                  f"reference date {row.reference_date or 'not reported'}. This is not a verified operational facility.")
+    elif domain == "cold_storage":
+        label = row.statistical_measure
+        locator = f"Physical page {row.physical_pdf_page}, {row.row_locator}, {row.column_locator}"
+        detail = (f"Historical cold-storage statistic: {label}, {row.facility_category}, "
+                  f"{row.district or row.state} ({row.geographic_aggregation_level}), {row.reference_period}, "
+                  f"{_raw(row.original_numeric_value, row.parsed_decimal_text)} "
+                  f"{row.original_measurement_unit or 'unit not reported'}.")
+    else:
+        label = row.original_project_name or "Project name not reported"
+        locator = f"Physical page {row.physical_pdf_page}, {row.row_locator}"
+        detail = (f"Infrastructure project: {label}, {row.original_district_label or 'district not reported'}, "
+                  f"reference {row.reference_date}; reported status {_raw(row.original_reported_status)}; "
+                  f"cost {_raw(row.original_project_cost, row.parsed_project_cost_text)}, "
+                  f"grant {_raw(row.original_revised_grant, row.parsed_revised_grant_text)} "
+                  f"{row.original_monetary_unit}. Completion does not establish current facility operation.")
+    source = session.get(models.Source, row.source_id)
+    source_text = f" Source: {source.title}." if source else ""
+    status = "extracted, not human verified" if row.review_status == "extracted" else row.review_status.replace("_", " ")
+    reference = ResearchReference(domain=domain, record_id=row.id, source_id=row.source_id,
+                                  label=label, locator=locator)
+    finding = ResearchFinding(kind="observation", text=(detail + source_text + f" Review status: {status}.")[:600],
+                              references=[reference])
+    return finding, reference
+
+
+def _answer_domains(session: Session, query: ResearchQuery, domains: list[ResearchDomain],
+                    intent: ResearchIntent) -> ResearchResponse:
+    availability = _availability(session)
+    findings: list[ResearchFinding] = []
+    references: list[ResearchReference] = []
+    metrics: list[ResearchMetric] = []
+    unavailable: list[str] = []
+    available: list[str] = []
+    per_domain = min(query.limit, 12 if len(domains) == 1 else max(1, 12 // len(domains)))
+    for domain in domains:
+        label = DOMAIN_LABELS[domain]
+        state, _ = availability[domain]
+        if state != "available":
+            unavailable.append(label)
+            findings.append(ResearchFinding(kind="limitation", text=f"{label} dataset unavailable: {state}. No observations were searched."))
+            continue
+        count, rows = _domain_rows(session, domain, query, per_domain)
+        available.append(label)
+        metrics.append(ResearchMetric(label=f"{label} matching rows", value=count,
+                                      note="Stored claims; not verified unique entities or a statistical total"))
+        if count == 0:
+            findings.append(ResearchFinding(kind="unresolved", text=f"No {label} rows match this exact scope; the dataset exists, but no result was substituted."))
+        for row in rows:
+            finding, reference = _domain_finding(session, domain, row)
+            findings.append(finding)
+            references.append(reference)
+    if available:
+        summary = (f"Read-only observations: {', '.join(available)}." if any(metric.value for metric in metrics)
+                   else f"Available datasets have no rows matching this scope: {', '.join(available)}.")
+        if unavailable:
+            summary += f" Unavailable datasets were not searched: {', '.join(unavailable)}."
+    else:
+        summary = f"Requested dataset unavailable in this database: {', '.join(unavailable)}. No observations were searched."
+    limitations = ["Historical records are source claims, not current operational facts or human verification.",
+                   "Cross-domain observations remain separate and are not comparable totals or ratios."]
+    limitations += [f"{label} dataset unavailable; no observations searched." for label in unavailable]
+    if query.search and any(domain != "fpo" for domain in domains):
+        limitations.append("The FPO name-search field applies only to FPO rows, not other research domains.")
+    if any(metric.value > per_domain for metric in metrics):
+        limitations.append(f"At most {per_domain} rows per available domain are displayed; narrow the scope to inspect more.")
+    return ResearchResponse(question=query.question, intent=intent, response_mode="deterministic_offline",
+        abstained=not available, answer_summary=summary, findings=findings[:12], metrics=metrics,
+        evidence_references=references[:12], unresolved_questions=[], limitations=limitations[:8],
+        suggested_followups=["Open a cited record to inspect source evidence and review status."])
+
+
 def answer(session: Session, query: ResearchQuery) -> ResearchResponse:
     intent = _intent(query.question, query)
+    domains = _requested_domains(query.question)
+    text = query.question.lower()
+    prohibited = ("shortage", "storage gap", "supply gap", "demand gap", "marketed surplus", "supply-demand", "investment recommendation", "recommend an investment", "capacity gap", "currently operating", "currently operate", "current operation", "market price")
+    if (re.search(r"\b(?:ratio|ratios|yield|operational|prices)\b", text) or any(term in text for term in prohibited)
+            or ("warehouse" in text and "capacity" in text)
+            or (len(domains) > 1 and any(term in text for term in ("calculate", "combine", "sum ")))):
+        return ResearchResponse(question=query.question, intent="unsupported", response_mode="deterministic_offline",
+            abstained=True, answer_summary="The requested calculation or current-state conclusion is not supported by separate historical source claims.",
+            findings=[ResearchFinding(kind="limitation", text="No cross-domain ratios, shortages, surplus, operational counts or investment recommendations are inferred.")],
+            metrics=[], evidence_references=[], unresolved_questions=[],
+            limitations=["Incompatible source periods, units, geography and measures must not be combined."],
+            suggested_followups=["Inspect each domain and its source evidence separately."])
+    if domains and (domains != ["fpo"] or "available" in text or "source" in text):
+        return _answer_domains(session, query, domains, intent)
+    if not domains and intent in {"dataset_limitations", "research_gaps"}:
+        availability = _availability(session)
+        findings = [ResearchFinding(kind="limitation", text=f"{DOMAIN_LABELS[domain]}: {state}; {count} stored rows.")
+                    for domain, (state, count) in availability.items()]
+        return ResearchResponse(question=query.question, intent=intent, response_mode="deterministic_offline",
+            abstained=False, answer_summary="The local database has separate domain availability; unavailable datasets were not searched.",
+            findings=findings, metrics=[], evidence_references=[], unresolved_questions=[],
+            limitations=["Historical claims are not current operational facts or human verification.",
+                         "Different domains, periods, units and geographic boundaries are not directly comparable."],
+            suggested_followups=["Ask about an available domain and open its cited evidence."])
     if intent == "unsupported":
         return ResearchResponse(question=query.question, intent=intent, response_mode="deterministic_offline",
             abstained=True, answer_summary="This historical FPO dataset cannot answer that question without inventing unsupported agricultural facts.",
-            findings=[ResearchFinding(kind="limitation", text="No crop, market-price, infrastructure or current-operation fields are available in the permitted dataset.")],
+            findings=[ResearchFinding(kind="limitation", text="Current market prices, yields and operational status cannot be inferred from these historical records.")],
             metrics=[], evidence_references=[], unresolved_questions=["A permitted source covering the requested subject would be needed."],
             limitations=BASE_LIMITATIONS, suggested_followups=FOLLOWUPS)
     if intent in {"dataset_limitations", "research_gaps"}:

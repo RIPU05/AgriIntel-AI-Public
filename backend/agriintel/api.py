@@ -96,8 +96,8 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             raise HTTPException(502, "AI analysis failed without changing research data") from exc
 
     @app.get("/api/v1/ai/research/readiness", response_model=ResearchReadiness)
-    def ai_research_readiness():
-        return research_readiness()
+    def ai_research_readiness(session=Depends(get_session)):
+        return research_readiness(session)
 
     @app.post("/api/v1/ai/research/query", response_model=ResearchResponse)
     def ai_research_query(body: ResearchQuery, session=Depends(get_session)):
