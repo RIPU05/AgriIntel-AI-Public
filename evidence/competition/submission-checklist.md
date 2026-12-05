@@ -10,7 +10,7 @@
 ## Owner decisions / work still pending
 
 - [ ] Confirm official challenge deadline, rubric and exact lifecycle-stage terminology from organizer material; the eight labels here remain provisional.
-- [ ] Inspect *all tracked repository content*, not only this pack, for genuine source-derived values, contact details, rights restrictions, screenshots, absolute paths and third-party asset licenses before making the repository public. The current branch is local and ahead of upstream; no push is authorized by this pack.
+- [ ] Resolve the **NO-GO publication findings** in the [Milestone 17 audit](../../docs/publication-audit.md): reachable history contains genuine row-level names in two tracked documents and a local user path in earlier development-log blobs. A current-file edit alone does not sanitize Git history. Inspect the whole repository, rights, screenshots, absent private links and asset licenses before any public push. No history rewrite or push is authorized by this pack.
 - [ ] Privacy-review the owner-provided Milestone 16 screenshot before attaching any public copy to the [model and reasoning log](./model-reasoning-log.md). Earlier milestones still need their own verified UI/export evidence; do not infer their settings from Milestone 16.
 - [ ] Review and approve any screenshot or short demo recording; integrated-browser full-page captures previously cropped content. Exclude credentials and private documents.
 - [ ] Assemble the final Codex Evidence Pack submission wrapper, using this index and only approved artifacts; do not upload raw conversations or private session logs.
