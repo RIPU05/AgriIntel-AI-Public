@@ -2,6 +2,10 @@
 
 Public accessibility is not treated as a reuse grant.
 
+## Owner publication decision — 2026-12-05
+
+The owner selected exclusion rather than seeking new redistribution grants. This publication copy must not contain genuine source record values, extracted research tables, restricted excerpts, unapproved derived datasets, source-holder personal contacts, or private work-sample/application material where redistribution rights are not established. Safe methodology, source citations/public links, rights-status notes, architecture, extraction implementation, verification methods, and clearly fictional demonstration data are retained. The source summaries and work-sample documents removed by this decision are listed in the publication sanitization commit record; this register retains source identity and rights status, not extracted datasets.
+
 ## Milestone 12D.4A infrastructure findings
 
 | Source | Publisher | Access | License/reuse finding | Privacy finding | Decision |

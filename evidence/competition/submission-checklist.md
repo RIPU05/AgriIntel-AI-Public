@@ -1,6 +1,6 @@
 # Official submission requirements and owner checklist
 
-This checklist reflects the requirements confirmed by the official submission form. Proposed metadata is planning only; proposed repository/release URLs do not exist yet and are not presented as links.
+This checklist reflects the requirements confirmed by the official submission form. Proposed metadata is planning only; proposed repository/release URLs do not exist yet and are not presented as links. The owner confirms the original repository is private; authenticated repository metadata verified that state on 5 December 2026. Earlier public exposure is not claimed erased from copies, forks, or caches.
 
 ## Proposed submission metadata
 
@@ -14,15 +14,15 @@ This checklist reflects the requirements confirmed by the official submission fo
 
 | Official requirement | Current evidence/status |
 |---|---|
-| Public GitHub repository | **Pending.** Proposed name is above; no repository URL is claimed to exist. Existing public-remote exposure and rights blockers must be resolved before publication. |
+| Public GitHub repository | **Pending.** Proposed name is above; no proposed URL is claimed to exist. The separate original repository `RIPU05/Agriintel-AI` is owner-confirmed private; prior exposure may remain in other copies. |
 | Source code | Present in this local candidate; publication is pending. |
-| Commit history | Present in sanitized form. See the [sanitization notice](../../docs/publication-sanitization-notice.md); disclose history sanitization and obtain organizer acceptance. |
+| Commit history | Present in further-sanitized form with authentic surviving commit metadata. See the [sanitization notice](../../docs/publication-sanitization-notice.md); disclose history sanitization and do not imply organizer approval. |
 | `AGENTS.md` | Present and tracked in the candidate. |
 | Tests | Present in `tests/`; previously validated baseline is 119 backend tests. Do not represent that as a fresh run in this documentation update. |
 | Codex Evidence Pack | Present in this directory; it covers lifecycle stages, capabilities, model/effort evidence and caveats. Stage names now match the official terminology in the [lifecycle map](./lifecycle-evidence.md). |
 | Live URL **or** runnable release with clear setup | The local synthetic runnable release and setup instructions are documented in the [demo guide](../../docs/competition-demo.md). No live URL is claimed; public shipment remains incomplete. |
 | New, individual project, started within challenge window | Individual authorship/new-project status are not independently proven by these files. Initial commit is 1 December 2026, after the 27 November workshop; exact challenge window dates require organizer confirmation. |
-| Public accessibility and no confidential employer code, customer data or credentials | Not yet established for a public release. Sanitization/privacy/source-rights review and remote exposure remain outstanding; credentials/private research data are excluded from this candidate by the existing documented boundary. |
+| Public accessibility and no confidential employer code, customer data or credentials | Public accessibility is pending publication. Uncleared source-derived material and private work-sample/application documents are excluded; credentials, customer records, and private databases are not part of the candidate. Earlier public exposure cannot be erased by this local work. |
 
 ## Optional, not required
 
@@ -31,7 +31,9 @@ The form describes GitHub Actions, scheduled tasks, skills and `@codex` pull-req
 ## Outstanding owner actions before submission
 
 - [ ] Confirm the exact challenge-window dates and eligibility with the organizer.
-- [ ] Resolve existing public-remote exposure and outstanding source-rights, privacy, image-rights and dependency-attribution decisions documented in the [sanitization notice](../../docs/publication-sanitization-notice.md) and [source-rights register](../../docs/source-rights-register.md).
+- [ ] Keep the owner-confirmed private original repository private. Do not claim that historical public exposure was erased from all copies.
+- [ ] Maintain the owner-selected exclusion of uncleared source-derived materials; retain only rights status, public citations, methodology, engineering evidence, and synthetic data.
+- [ ] Preserve the image provenance and ChatGPT-generated disclosure; applicable terms and visual review are recorded in [image provenance](../../frontend/public/images/IMAGE-PROVENANCE.md).
 - [ ] Obtain organizer acceptance of sanitized history; do not imply that acceptance already exists.
 - [ ] Decide whether and how to create the public repository and `v1.0.0` release after clearance. No push, visibility change, release, or submission has occurred.
 - [ ] Before submission, ensure the public repository contains the required source, commit history, `AGENTS.md`, tests and evidence pack, and verify that the selected runnable-release instructions work from a clean clone. If a live URL is selected instead, separately clear deployment security and source rights.
