@@ -165,5 +165,5 @@ p { max-width: 70ch; }
 .workspace-shell .workspace-page :focus-visible { outline-color: var(--focus); }
 @media (max-width: 1350px) { .header-identity { display: none; } }
 @media (max-width: 1100px) { .workspace-shell .workspace-nav-brand > span { display: none; } }
-@media (max-width: 900px) { .workspace-shell .workspace-nav { display: none; } .workspace-shell .workspace-mobile-menu { display: block; margin-left: auto; } }
+@media (max-width: 1100px) { .workspace-shell .workspace-nav { display: none; } .workspace-shell .workspace-mobile-menu { display: block; margin-left: auto; } }
 @media (max-width: 600px) { .home-hero h1 { font-size: 40px; line-height: 1.05; } .workspace-shell .workspace-nav-shell { min-height: 72px; padding-inline: 20px; gap: 8px; } .workspace-shell .workspace-nav-brand .brand-logo { width: 205px; } .desktop-data-table { display: none; } .mobile-data-empty { display: block; } }

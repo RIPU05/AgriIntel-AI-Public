@@ -53,6 +53,7 @@ const workspaceItems = [
   { href: "/workspace/explore", label: "Explore" },
   { href: "/workspace/crops", label: "Crop Intelligence" },
   { href: "/workspace/markets", label: "Market Intelligence" },
+  { href: "/workspace/infrastructure", label: "Infrastructure Intelligence" },
   { href: "/workspace/sources", label: "Sources" },
   { href: "/workspace/review", label: "Review" },
   { href: "/workspace/reports", label: "Reports" },

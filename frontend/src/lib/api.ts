@@ -200,6 +200,51 @@ export interface MarketArrivalQuery {
   statistical_measure?: string; source_id?: string; geography?: MarketGeography; category_level?: MarketCategoryLevel;
   review_status?: ReviewStatus; limit?: number; offset?: number;
 }
+
+export type InfrastructureReviewStatus = ReviewStatus;
+export type InfrastructureKind = "warehouses" | "cold-storage" | "projects";
+export interface InfrastructureReadiness {
+  state: "infrastructure_schema_not_installed" | "empty" | "synthetic_test_dataset" | "authorized_genuine_dataset" | "restricted_source_access" | "database_unavailable" | "incompatible_schema";
+  schema_installed: boolean; observation_count: number;
+  data_context: "none" | "synthetic" | "genuine_restricted" | "genuine_authorized";
+  writes_enabled: boolean; prerequisites: string[];
+}
+export interface InfrastructureWarehouse {
+  id: number; source_id: string; source_title: string; publisher: string; original_url: string; source_sha256: string;
+  source_row_number: number; original_warehouse_location: string | null; normalized_warehouse_location: string | null;
+  original_district_label: string | null; normalized_district_label: string | null; state: string;
+  facility_classification: string; reference_date: string | null; physical_pdf_page: number; printed_page: number | null;
+  evidence_locator: string; extraction_warnings: string[]; quality_issues: string[]; review_status: InfrastructureReviewStatus;
+}
+export interface InfrastructureColdStorage {
+  id: number; source_id: string; source_title: string; publisher: string; original_url: string; source_sha256: string;
+  reference_period: string; state: string; district: string | null; geographic_aggregation_level: "state" | "district";
+  facility_category: string; statistical_measure: string; original_numeric_value: string | null; parsed_decimal_value: string | null;
+  original_measurement_unit: string | null; normalized_measurement_unit: string | null; statistical_category_level: string | null;
+  physical_pdf_page: number; printed_page: number | null; table_section_locator: string; row_locator: string; column_locator: string;
+  extraction_warnings: string[]; quality_issues: string[]; review_status: InfrastructureReviewStatus;
+}
+export interface InfrastructureProject {
+  id: number; source_id: string; source_title: string; publisher: string; original_url: string; source_sha256: string;
+  original_project_name: string | null; official_project_identifier: string | null; original_district_label: string | null;
+  normalized_district_label: string | null; state: string; original_project_category: string; reference_date: string;
+  original_project_cost: string | null; parsed_project_cost: string | null; original_revised_grant: string | null;
+  parsed_revised_grant: string | null; original_monetary_unit: string; normalized_monetary_unit: string;
+  original_reported_status: string | null; normalized_project_status: "completed" | "under_implementation" | "unknown";
+  physical_pdf_page: number; printed_page: number | null; row_locator: string; extraction_warnings: string[];
+  quality_issues: string[]; review_status: InfrastructureReviewStatus;
+}
+export interface InfrastructureCoverage { values: string[] }
+export interface InfrastructureStatistics {
+  warehouse_directory_records: number; warehouse_directory_districts: number; cold_storage_observations: number;
+  project_records: number; project_status_counts: Record<string, number>; unresolved_value_count: number;
+  review_status_counts: Record<string, number>; limitations: string[];
+}
+export interface InfrastructureQuery {
+  district?: string; location?: string; category?: string; source_id?: string; reference_date?: string;
+  review_status?: InfrastructureReviewStatus; state?: string; measure?: string; reference_period?: string;
+  unit?: string; geography?: string; project_status?: string; limit?: number; offset?: number;
+}
 export type ResearchIntent = "record_discovery" | "name_search" | "district_comparison" | "review_distribution" | "unresolved_values" | "source_provenance" | "potential_duplicates" | "dataset_limitations" | "evidence_inspection" | "research_gaps" | "unsupported";
 export interface ResearchReference { record_id: number; source_id: string; label: string; locator: string; }
 export interface ResearchFinding { kind: "observation" | "limitation" | "unresolved" | "recommendation"; text: string; references: ResearchReference[]; }
@@ -305,6 +350,19 @@ export const researchApi = {
   marketCommodities: () => get<MarketCoverage>("/api/v1/markets/commodities"),
   marketStatistics: (query: MarketArrivalQuery = {}) => get<MarketStatistics>("/api/v1/markets/statistics", query),
   marketPublishedTotals: (query: Pick<MarketArrivalQuery, "commodity" | "reference_period"> = {}) => get<MarketPublishedTotal[]>("/api/v1/markets/published-totals", query),
+  infrastructureReadiness: () => get<InfrastructureReadiness>("/api/v1/infrastructure/readiness"),
+  infrastructureWarehouses: (query: InfrastructureQuery = {}) => get<InfrastructureWarehouse[]>("/api/v1/infrastructure/warehouses", query),
+  infrastructureWarehouse: (id: number) => get<InfrastructureWarehouse>(`/api/v1/infrastructure/warehouses/${encodeURIComponent(id)}`),
+  infrastructureWarehouseEvidence: (id: number) => get<InfrastructureWarehouse>(`/api/v1/infrastructure/warehouses/${encodeURIComponent(id)}/evidence`),
+  infrastructureColdStorage: (query: InfrastructureQuery = {}) => get<InfrastructureColdStorage[]>("/api/v1/infrastructure/cold-storage", query),
+  infrastructureColdStorageRecord: (id: number) => get<InfrastructureColdStorage>(`/api/v1/infrastructure/cold-storage/${encodeURIComponent(id)}`),
+  infrastructureColdStorageEvidence: (id: number) => get<InfrastructureColdStorage>(`/api/v1/infrastructure/cold-storage/${encodeURIComponent(id)}/evidence`),
+  infrastructureProjects: (query: InfrastructureQuery = {}) => get<InfrastructureProject[]>("/api/v1/infrastructure/projects", query),
+  infrastructureProject: (id: number) => get<InfrastructureProject>(`/api/v1/infrastructure/projects/${encodeURIComponent(id)}`),
+  infrastructureProjectEvidence: (id: number) => get<InfrastructureProject>(`/api/v1/infrastructure/projects/${encodeURIComponent(id)}/evidence`),
+  infrastructureDistricts: () => get<InfrastructureCoverage>("/api/v1/infrastructure/districts"),
+  infrastructureCategories: () => get<InfrastructureCoverage>("/api/v1/infrastructure/categories"),
+  infrastructureStatistics: () => get<InfrastructureStatistics>("/api/v1/infrastructure/statistics"),
   researchReadiness: () => get<ResearchReadiness>("/api/v1/ai/research/readiness"),
   researchQuery: async (body: { question: string; district?: string; search?: string; review_status?: ReviewStatus; limit?: number }): Promise<ResearchResponse> => {
     const url = new URL("/api/v1/ai/research/query", baseUrl());
