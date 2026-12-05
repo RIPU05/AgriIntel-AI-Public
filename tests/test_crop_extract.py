@@ -8,7 +8,7 @@ from backend.agriintel.crop_candidate_export import export_crop_workbook
 from backend.agriintel.crop_extract import CropExtractionError, CropExtractionResult, parse_kharif_cereal_page
 from backend.agriintel.crop_persistence import persist_crop_extraction
 from backend.agriintel.database import crop_schema_installed, initialize, make_engine, session_factory, upgrade_crop_schema
-from backend.agriintel.models import CropStatistic, ImportRun
+from backend.agriintel.models import CropStatistic, ImportRun, Source
 from sqlalchemy import func, select
 
 
@@ -104,4 +104,7 @@ def test_crop_persistence_requires_migration_and_two_authorizations(tmp_path) ->
         assert run_again.id == run.id and duplicate_again
         assert session.scalar(select(func.count()).select_from(CropStatistic)) == 204
         assert session.scalar(select(func.count()).select_from(ImportRun)) == 1
+        source = session.get(Source, result.source_id)
+        assert source.publisher == "Fictional Agricultural Evidence Lab"
+        assert source.original_url.startswith("https://synthetic.invalid/")
     engine.dispose()

@@ -43,7 +43,7 @@ def test_health_initial_database_and_empty_lists(client):
     assert client.get("/api/v1/sources").json() == []
     assert client.get("/api/v1/records").json() == []
     assert client.get("/api/v1/statistics").json()["total_records"] == 0
-    assert client.get("/openapi.json").status_code == 200
+    assert client.get("/openapi.json").status_code == 404
 
 
 def test_import_provenance_queries_and_statistics(client):

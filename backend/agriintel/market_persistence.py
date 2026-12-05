@@ -102,11 +102,12 @@ def persist_market_arrivals(
 
         source = session.get(models.Source, result.source_id)
         if source is None:
+            synthetic = result.source_id.startswith("synthetic")
             source = models.Source(
                 id=result.source_id,
-                title=result.table_title,
-                publisher="Directorate of Economics & Statistics, Rajasthan",
-                original_url=SOURCE_URL,
+                title=(result.table_title if "synthetic" in result.table_title.lower() else f"Synthetic {result.table_title}") if synthetic else result.table_title,
+                publisher="Fictional Agricultural Evidence Lab" if synthetic else "Directorate of Economics & Statistics, Rajasthan",
+                original_url=f"https://synthetic.invalid/{result.source_id}" if synthetic else SOURCE_URL,
                 publication_date=None,
                 retrieval_date=retrieved_on,
                 source_sha256=result.source_sha256,

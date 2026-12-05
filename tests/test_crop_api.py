@@ -76,3 +76,40 @@ def test_crop_api_filters_evidence_and_aggregation(tmp_path):
         totals = client.get("/api/v1/crops/published-totals", params={"crop": "rice"}).json()
         assert len(totals) == 1 and totals[0]["row_locator"] == "synthetic row 5"
         assert client.get("/api/v1/crops/observations", params={"category": "rice", "category_level": "combined"}).status_code == 422
+
+
+def test_crop_exact_decimal_and_incompatible_claims_are_not_summed(tmp_path):
+    path = tmp_path / "synthetic-crop-precision.sqlite3"
+    _install_synthetic_db(path)
+    engine = make_engine(f"sqlite:///{path.as_posix()}")
+    with session_factory(engine)() as session, session.begin():
+        row = session.get(models.CropStatistic, 1)
+        row.original_numeric_value = "123456789012345.6789"
+        row.parsed_numeric_value = Decimal("123456789012345.6789")
+    engine.dispose()
+    with TestClient(create_app(f"sqlite:///{path.as_posix()}", allow_test_client=True)) as client:
+        observation = client.get("/api/v1/crops/observations/1").json()
+        assert observation["parsed_numeric_value"] == "123456789012345.6789"
+        exact = client.get("/api/v1/crops/statistics", params={"crop": "rice", "reference_period": "2022-23"}).json()
+        assert exact["total"] == "123456789012345.6789"
+        mixed = client.get("/api/v1/crops/statistics", params={"crop": "rice"}).json()
+        assert mixed["total"] is None
+        assert any("period" in item.lower() for item in mixed["limitations"])
+
+
+def test_crop_conflicting_source_cell_is_not_aggregated(tmp_path):
+    path = tmp_path / "synthetic-crop-conflict.sqlite3"
+    _install_synthetic_db(path)
+    engine = make_engine(f"sqlite:///{path.as_posix()}")
+    with session_factory(engine)() as session, session.begin():
+        original = session.get(models.CropStatistic, 1)
+        copy = models.CropStatistic(**{column.name: getattr(original, column.name) for column in models.CropStatistic.__table__.columns if column.name not in {"id", "claim_sha256", "created_at"}})
+        copy.claim_sha256 = "c" * 64
+        copy.original_numeric_value = "999"
+        copy.parsed_numeric_value = Decimal("999")
+        session.add(copy)
+    engine.dispose()
+    with TestClient(create_app(f"sqlite:///{path.as_posix()}", allow_test_client=True)) as client:
+        result = client.get("/api/v1/crops/statistics", params={"crop": "rice", "reference_period": "2022-23"}).json()
+        assert result["total"] is None
+        assert any("conflict" in item.lower() for item in result["limitations"])

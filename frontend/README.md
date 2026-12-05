@@ -6,7 +6,7 @@ Next.js App Router site and protected local research workspace. The public websi
 & .\.venv\Scripts\python.exe -m uvicorn agriintel.api:app --app-dir backend --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Run the backend command from the repository root with the intended local `AGRIINTEL_DATABASE_URL` configuration. In another terminal:
+Run the backend command from the repository root with the intended local `AGRIINTEL_DATABASE_URL` and explicit `AGRIINTEL_DATABASE_READ_ONLY=1`. Ordinary API startup opens the existing SQLite file query-only and skips schema initialization; the ignored preview helper is no longer needed. In another terminal:
 
 ```powershell
 cd frontend

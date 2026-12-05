@@ -92,9 +92,9 @@ def parse_cold_storage_statistics_fixture(text: str, *, source_sha256: str = "sy
             normalized_measurement_unit=row["unit"].strip() or None,
             statistical_category_level=row["category_level"].strip() or None,
             physical_pdf_page=physical_page, printed_page=printed_page,
-            table_section_locator="NHB baseline study, STATE - RAJASTHAN",
+            table_section_locator="Synthetic cold-storage fixture, state scope",
             row_locator=f"physical PDF page {physical_page}, source row {index} {measure}",
-            column_locator=f"NHB Rajasthan {measure} / {row['category_level'].strip()}",
+            column_locator=f"Synthetic cold-storage {measure} / {row['category_level'].strip()}",
             extraction_warnings=warnings, quality_issues=issues, review_status=status,
         ))
     if not candidates:

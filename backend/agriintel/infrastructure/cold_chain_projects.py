@@ -106,7 +106,7 @@ def parse_cold_chain_projects_fixture(text: str, *, source_sha256: str = "synthe
             original_monetary_unit="INR crore", normalized_monetary_unit="INR crore",
             original_reported_status=status_original, normalized_project_status=status,
             physical_pdf_page=physical_page, printed_page=printed_page,
-            row_locator=f"physical PDF page {physical_page}, printed page {printed_page or 'not reported'}, Rajasthan project row {row_number}",
+            row_locator=f"physical PDF page {physical_page}, printed page {printed_page or 'not reported'}, synthetic project row {row_number}",
             extraction_warnings=warnings, quality_issues=issues, review_status=review,
         ))
     if not candidates:

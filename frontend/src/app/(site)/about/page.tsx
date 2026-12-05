@@ -6,7 +6,7 @@ export const metadata = {
 };
 
 export default function AboutPage() {
-  return <main id="main" className="research-page about-page">
+  return <main id="main" tabIndex={-1} className="research-page about-page">
     <header className="research-container about-page__header"><span className="research-eyebrow">About AgriIntel AI / 03</span><h1>Research should carry its source with it.</h1><div className="about-page__lead"><p>AgriIntel AI is a developing evidence-first research product for district-level agricultural questions in India. Its first implemented slice is historical FPO records.</p><p>It is not a government agency, research institution, public live service or current FPO directory.</p></div></header>
 
     <section className="about-principle" aria-labelledby="about-principle-title"><div className="research-container about-principle__grid"><div><span className="research-eyebrow">The design problem</span><h2 id="about-principle-title">A claim can travel farther than its context.</h2></div><div><p>A name copied into a spreadsheet can lose the document, page, date and uncertainty that gave it meaning. AgriIntel is built around keeping the source identity, original value, normalized value and review decision together.</p><p>That is a product hypothesis, not a claim of measured researcher benefit. It still needs to be tested with people doing real research tasks.</p></div></div></section>

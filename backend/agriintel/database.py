@@ -26,6 +26,21 @@ def make_engine(url: str | None = None):
     return engine
 
 
+def make_read_only_engine(url: str):
+    """Open an existing SQLite file without permitting startup DDL or connection writes."""
+    if not url.startswith("sqlite:///") or url == "sqlite:///:memory:":
+        raise ValueError("Read-only preview requires a file-backed SQLite URL")
+    path = Path(url.removeprefix("sqlite:///" )).resolve()
+    engine = create_engine(f"sqlite:///file:{path.as_posix()}?mode=ro&uri=true",
+        connect_args={"check_same_thread": False})
+
+    @event.listens_for(engine, "connect")
+    def enforce_read_only(connection, _):
+        connection.execute("PRAGMA query_only=ON")
+
+    return engine
+
+
 def initialize(engine):
     from . import models  # noqa: F401
     # Crop persistence is a separately approved migration; normal startup must not

@@ -25,7 +25,7 @@ const stages = [
 
 export default function MethodologyPage() {
 
-  return <main id="main" className="research-page method-page">
+  return <main id="main" tabIndex={-1} className="research-page method-page">
     <header className="research-page__header research-page__header--method"><div className="research-container research-page__header-grid"><div><span className="research-eyebrow">Research method / 01</span><h1>Evidence before conclusion.</h1></div><div className="research-page__lead"><p>AgriIntel AI is designed to keep a historical claim connected to what its source actually says, how a value was interpreted and whether a human has reviewed it.</p><p className="research-page__quiet">An extracted record is not a verified finding.</p></div></div></header>
 
     <section className="research-container method-sequence" aria-labelledby="method-sequence-title"><div className="method-sequence__intro"><span className="research-eyebrow">The claim lifecycle</span><h2 id="method-sequence-title">Nine checks, one traceable record.</h2><p>Each step adds context. None erases the original evidence or silently promotes a candidate to verified.</p></div><div className="method-sequence__stages">{stages.map((stage, stageIndex) => <section key={stage.number} className="method-stage" aria-labelledby={`stage-${stage.number}`}><div className="method-stage__heading"><span>{stage.number}</span><h3 id={`stage-${stage.number}`}>{stage.title}</h3></div><ol start={stageIndex * 3 + 1}>{stage.steps.map(([title, detail], stepIndex) =><li key={title}><span className="method-stage__step">{String(stageIndex * 3 + stepIndex + 1).padStart(2, "0")}</span><div><h4>{title}</h4><p>{detail}</p></div></li>)}</ol></section>)}</div></section>

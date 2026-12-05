@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
+from decimal import Decimal, InvalidOperation
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,6 +10,7 @@ from zipfile import BadZipFile
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from . import imports as source_registry, models, reporting, repository, review, schemas
@@ -21,7 +23,7 @@ from .ai.service import AIService
 from .ai.validation import InvalidAnalysis
 from .auth import COOKIE, LoginRequest, OperatorAuth, TTL_SECONDS
 from .infrastructure_api import register_infrastructure_routes
-from .database import (crop_schema_installed, initialize, make_engine,
+from .database import (crop_schema_installed, initialize, make_engine, make_read_only_engine,
                        market_schema_installed, needs_review_upgrade, session_factory)
 
 MAX_CSV_XLSX_BYTES = 10 * 1024 * 1024
@@ -32,9 +34,15 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
                ingestion_mode: str | None = None, export_mode: str | None = None,
                allow_test_client: bool = False, enforce_auth: bool = False,
                ai_provider=None, ai_enabled: bool | None = None) -> FastAPI:
+    if allow_test_client and "PYTEST_CURRENT_TEST" not in os.environ:
+        raise RuntimeError("Test-client bypass is available only during pytest execution")
     if ai_provider is not None and not allow_test_client:
         raise ValueError("AI provider injection is available only to isolated tests")
-    engine = make_engine(database_url)
+    read_only_setting = os.getenv("AGRIINTEL_DATABASE_READ_ONLY")
+    database_read_only = (read_only_setting == "1") if read_only_setting is not None else database_url is None
+    selected_url = database_url or os.getenv("AGRIINTEL_DATABASE_URL", "sqlite:///data/local/agriintel.sqlite3")
+    read_only_path = Path(selected_url.removeprefix("sqlite:///" )).resolve() if database_read_only else None
+    engine = make_read_only_engine(selected_url) if database_read_only else make_engine(database_url)
     sessions = session_factory(engine)
     mode = review_mode if review_mode is not None else os.getenv("AGRIINTEL_REVIEW_MODE", "read_only")
     import_mode = ingestion_mode if ingestion_mode is not None else os.getenv("AGRIINTEL_INGESTION_MODE", "read_only")
@@ -50,11 +58,19 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
 
     @asynccontextmanager
     async def lifespan(app):
-        initialize(engine)
+        if database_read_only:
+            if not read_only_path or not read_only_path.is_file():
+                raise FileNotFoundError("Read-only database file is unavailable")
+            with engine.connect() as connection:
+                if connection.exec_driver_sql("PRAGMA query_only").scalar() != 1:
+                    raise RuntimeError("Read-only database connection could not be verified")
+        else:
+            initialize(engine)
         yield
         engine.dispose()
 
-    app = FastAPI(title="AgriIntel AI local research API", lifespan=lifespan)
+    app = FastAPI(title="AgriIntel AI local research API", lifespan=lifespan,
+                  docs_url=None, redoc_url=None, openapi_url=None)
     app.state.engine = engine
     app.state.ai_service = ai_service
     app.state.operator_auth = operator_auth
@@ -71,10 +87,24 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             except HTTPException as exc:
                 return JSONResponse({"detail": exc.detail}, status_code=exc.status_code,
                     headers={"Cache-Control": "no-store"})
-        return await call_next(request)
+        response = await call_next(request)
+        if path.startswith("/api/v1/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.post("/api/v1/auth/login")
-    def operator_login(body: LoginRequest, request: Request, response: Response):
+    async def operator_login(request: Request, response: Response):
+        chunks = []
+        size = 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > 2048:
+                raise HTTPException(413, "Authentication request too large")
+            chunks.append(chunk)
+        try:
+            body = LoginRequest.model_validate_json(b"".join(chunks))
+        except ValidationError as exc:
+            raise HTTPException(400, "Invalid authentication request") from exc
         token, _ = operator_auth.login(body.username, body.password,
             request.client.host if request.client else "")
         response.set_cookie(COOKIE, token, max_age=TTL_SECONDS, httponly=True,
@@ -105,11 +135,13 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
                 try:
                     operator_auth.require(request, csrf=True)
                 except HTTPException as exc:
-                    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+                    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code,
+                        headers={"Cache-Control": "no-store"})
             client_host = request.client.host if request.client else ""
             local_client = client_host in {"127.0.0.1", "::1"} or (allow_test_client and client_host == "testclient")
             if import_mode != "local" or (not ingestion_copy and not allow_test_client) or not local_client or needs_review_upgrade(engine):
-                return JSONResponse({"detail": "Ingestion unavailable; inspect ingestion readiness"}, status_code=503)
+                return JSONResponse({"detail": "Ingestion unavailable; inspect ingestion readiness"}, status_code=503,
+                    headers={"Cache-Control": "no-store"})
         return await call_next(request)
 
     def get_session():
@@ -279,6 +311,14 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             return {"state": "database_unavailable", "schema_installed": False, "observation_count": 0,
                 "data_context": "none", "writes_enabled": False, "prerequisites": ["Database unavailable"]}
 
+    def crop_exact_value(observation):
+        if observation.parsed_numeric_value is None or observation.original_numeric_value is None:
+            return None
+        try:
+            return Decimal(observation.original_numeric_value.replace(",", "")).quantize(Decimal("0.0001"))
+        except (InvalidOperation, ValueError):
+            return None
+
     def crop_observation_view(observation):
         source = observation.source
         return {"id": observation.id, "source_id": observation.source_id, "source_title": source.title,
@@ -291,7 +331,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             "season": observation.season, "statistical_measure": observation.statistical_measure,
             "reference_period": observation.reference_period,
             "original_numeric_value": observation.original_numeric_value,
-            "parsed_numeric_value": observation.parsed_numeric_value,
+            "parsed_numeric_value": crop_exact_value(observation),
             "original_unit": observation.original_unit, "normalized_unit": observation.normalized_unit,
             "physical_pdf_page": observation.physical_pdf_page, "printed_page": observation.printed_page,
             "table_identifier": observation.table_identifier, "table_title": observation.table_title,
@@ -371,11 +411,23 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             raise HTTPException(422, "A single crop/category is required for deterministic totals")
         rows = session.scalars(repository.crop_query(crop=crop, district=district, reference_period=reference_period,
             season=season, statistical_measure=statistical_measure, unit=unit, geography="district")).all()
-        values = [row.parsed_numeric_value for row in rows if row.parsed_numeric_value is not None]
+        scopes = {(row.source_id, row.reference_period, row.season, row.statistical_measure, row.normalized_unit)
+                  for row in rows}
+        cells = [(row.source_id, row.table_identifier, row.physical_pdf_page, row.row_locator,
+                  row.column_locator, row.statistical_measure) for row in rows]
+        values = [crop_exact_value(row) for row in rows]
+        limitations = ["Deterministic district-row sum; state totals and combined categories are not mixed"]
+        if len(scopes) > 1:
+            limitations.append("Comparison omitted: source, period, season, measure or unit differs across claims")
+        if len(cells) != len(set(cells)) or any("conflict" in str(issue).lower() for row in rows for issue in row.quality_issues):
+            limitations.append("Comparison omitted: conflicting claims share an evidence cell or require review")
+        if rows and any(value is None for value in values):
+            limitations.append("Comparison omitted: missing or unresolved exact numeric value")
+        compatible = bool(rows) and len(scopes) == 1 and len(cells) == len(set(cells)) and len(limitations) == 1 and all(value is not None for value in values)
         selected_unit = next((row.normalized_unit for row in rows if row.normalized_unit), None)
-        return {"count": len(rows), "total": sum(values, 0) if values else None, "unit": selected_unit,
+        return {"count": len(rows), "total": sum(values, Decimal(0)) if compatible else None, "unit": selected_unit,
             "filters": {"crop": crop, "district": district, "reference_period": reference_period, "season": season, "statistical_measure": statistical_measure, "unit": unit},
-            "limitations": ["Deterministic district-row sum; state totals and combined categories are not mixed"]}
+            "limitations": limitations}
 
     @app.get("/api/v1/crops/published-totals", response_model=list[schemas.CropPublishedTotalOut])
     def crop_published_totals(crop: str | None = Query(None, max_length=100), reference_period: str | None = Query(None, max_length=50), session=Depends(get_session)):
@@ -383,11 +435,20 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             raise HTTPException(503, "Crop schema unavailable; inspect crop readiness")
         query = repository.crop_query(crop=crop, reference_period=reference_period, geography="state_total")
         rows = session.scalars(query).all()
-        return [{"crop_name": row.normalized_crop_name, "value": row.parsed_numeric_value,
+        return [{"crop_name": row.normalized_crop_name, "value": crop_exact_value(row),
             "original_numeric_value": row.original_numeric_value, "unit": row.normalized_unit,
             "reference_period": row.reference_period, "source_id": row.source_id,
             "evidence_page": row.physical_pdf_page, "row_locator": row.row_locator,
             "column_locator": row.column_locator} for row in rows]
+
+    def market_schema_compatible():
+        if not market_schema_installed(engine):
+            return False
+        required = {"id", "source_id", "import_run_id", "original_district_label", "normalized_commodity_label",
+                    "parsed_decimal_value", "parsed_decimal_text", "geographic_aggregation_level", "commodity_aggregation_level"}
+        with engine.connect() as connection:
+            columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(market_arrivals)")}
+        return required <= columns
 
     def market_readiness_state():
         try:
@@ -396,11 +457,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
                 return {"state": "market_schema_not_installed", "schema_installed": False,
                     "observation_count": 0, "data_context": "none", "writes_enabled": False,
                     "prerequisites": ["Run the explicit market migration against an approved database target"]}
-            required = {"id", "source_id", "import_run_id", "original_district_label", "normalized_commodity_label",
-                        "parsed_decimal_value", "geographic_aggregation_level", "commodity_aggregation_level"}
-            with engine.connect() as connection:
-                columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(market_arrivals)")}
-            if not required <= columns:
+            if not market_schema_compatible():
                 return {"state": "incompatible_schema", "schema_installed": True, "observation_count": 0,
                     "data_context": "none", "writes_enabled": False, "prerequisites": ["Market schema is incompatible"]}
             with session_factory(engine)() as count_session:
@@ -419,6 +476,19 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             return {"state": "database_unavailable", "schema_installed": False, "observation_count": 0,
                 "data_context": "none", "writes_enabled": False, "prerequisites": ["Database unavailable"]}
 
+    def market_exact_value(observation):
+        if observation.parsed_decimal_text is not None:
+            try:
+                return Decimal(observation.parsed_decimal_text)
+            except InvalidOperation:
+                return None
+        if observation.parsed_decimal_value is None or observation.original_numeric_value is None:
+            return None
+        try:
+            return Decimal(observation.original_numeric_value.replace(",", "")).quantize(Decimal("0.0001"))
+        except (InvalidOperation, ValueError):
+            return None
+
     def market_arrival_view(observation):
         source = observation.source
         return {"id": observation.id, "source_id": observation.source_id, "source_title": source.title,
@@ -432,7 +502,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             "commodity_aggregation_level": observation.commodity_aggregation_level,
             "statistical_measure": observation.statistical_measure,
             "original_numeric_value": observation.original_numeric_value,
-            "parsed_decimal_value": observation.parsed_decimal_value if observation.parsed_decimal_text is None else observation.parsed_decimal_text,
+            "parsed_decimal_value": market_exact_value(observation),
             "original_measurement_unit": observation.original_measurement_unit,
             "normalized_unit": observation.normalized_unit,
             "geographic_aggregation_level": observation.geographic_aggregation_level,
@@ -467,7 +537,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
                         review_status: schemas.ReviewStatusFilter | None = None,
                         limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
                         session=Depends(get_session)):
-        if not market_schema_installed(engine):
+        if not market_schema_compatible():
             raise HTTPException(503, "Market schema unavailable; inspect market readiness")
         district, commodity, geography, category_level = market_filters(district, commodity, category, geography, category_level)
         rows = session.scalars(repository.market_arrival_query(
@@ -478,7 +548,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
 
     @app.get("/api/v1/markets/arrivals/{observation_id}", response_model=schemas.MarketArrivalOut)
     def market_arrival(observation_id: int, session=Depends(get_session)):
-        if not market_schema_installed(engine):
+        if not market_schema_compatible():
             raise HTTPException(503, "Market schema unavailable; inspect market readiness")
         result = session.get(models.MarketArrival, observation_id)
         if result is None:
@@ -491,14 +561,14 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
 
     @app.get("/api/v1/markets/districts", response_model=schemas.MarketCoverageOut)
     def market_districts(session=Depends(get_session)):
-        if not market_schema_installed(engine):
+        if not market_schema_compatible():
             raise HTTPException(503, "Market schema unavailable; inspect market readiness")
         return {"values": session.scalars(select(models.MarketArrival.normalized_district_label).where(
             models.MarketArrival.geographic_aggregation_level == "district").distinct().order_by(models.MarketArrival.normalized_district_label)).all()}
 
     @app.get("/api/v1/markets/commodities", response_model=schemas.MarketCoverageOut)
     def market_commodities(session=Depends(get_session)):
-        if not market_schema_installed(engine):
+        if not market_schema_compatible():
             raise HTTPException(503, "Market schema unavailable; inspect market readiness")
         return {"values": session.scalars(select(models.MarketArrival.normalized_commodity_label).where(
             models.MarketArrival.geographic_aggregation_level == "district").distinct().order_by(models.MarketArrival.normalized_commodity_label)).all()}
@@ -510,7 +580,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
                           source_id: str | None = Query(None, max_length=100), geography: schemas.MarketGeography = "district",
                           category_level: schemas.MarketCategoryLevel = "all", review_status: schemas.ReviewStatusFilter | None = None,
                           session=Depends(get_session)):
-        if not market_schema_installed(engine):
+        if not market_schema_compatible():
             raise HTTPException(503, "Market schema unavailable; inspect market readiness")
         district, commodity, geography, category_level = market_filters(district, commodity, category, geography, category_level)
         rows = session.scalars(repository.market_arrival_query(district=district, commodity=commodity,
@@ -526,7 +596,8 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
         comparisons = []
         comparison_limitations: list[str] = []
         for total in totals:
-            compatible = [row for row in districts if row.normalized_commodity_label == total.normalized_commodity_label
+            compatible = [row for row in districts if row.source_id == total.source_id
+                          and row.normalized_commodity_label == total.normalized_commodity_label
                           and row.reference_period == total.reference_period and row.normalized_unit == total.normalized_unit
                           and row.statistical_measure == total.statistical_measure]
             keys = [row.logical_cell_key for row in compatible]
@@ -540,9 +611,8 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
                     f"Comparison omitted for {total.normalized_commodity_label} {total.reference_period}: a conflicting claim requires human review"
                 )
                 continue
-            from decimal import Decimal
-            values = [Decimal(row.parsed_decimal_text) if row.parsed_decimal_text is not None else row.parsed_decimal_value for row in compatible]
-            total_value = Decimal(total.parsed_decimal_text) if total.parsed_decimal_text is not None else total.parsed_decimal_value
+            values = [market_exact_value(row) for row in compatible]
+            total_value = market_exact_value(total)
             if compatible and all(value is not None for value in values) and total_value is not None:
                 district_sum = sum(values, 0)
                 comparisons.append({"commodity": total.normalized_commodity_label, "reference_period": total.reference_period,
@@ -556,7 +626,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             "district_coverage": len({row.normalized_district_label for row in rows if row.geographic_aggregation_level == "district"}),
             "commodity_coverage": len({row.normalized_commodity_label for row in rows}),
             "reference_period_coverage": len({row.reference_period for row in rows}),
-            "unresolved_value_count": sum(row.parsed_decimal_value is None for row in rows),
+            "unresolved_value_count": sum(market_exact_value(row) is None for row in rows),
             "review_status_counts": status_counts,
             "compatible_district_comparisons": comparisons,
             "published_total_comparisons": comparisons,
@@ -568,10 +638,10 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
     @app.get("/api/v1/markets/published-totals", response_model=list[schemas.MarketPublishedTotalOut])
     def market_published_totals(commodity: str | None = Query(None, max_length=100),
                                 reference_period: str | None = Query(None, max_length=50), session=Depends(get_session)):
-        if not market_schema_installed(engine):
+        if not market_schema_compatible():
             raise HTTPException(503, "Market schema unavailable; inspect market readiness")
         rows = session.scalars(repository.market_arrival_query(commodity=commodity, reference_period=reference_period, geography="state")).all()
-        return [{"commodity_label": row.original_commodity_label, "value": row.parsed_decimal_text if row.parsed_decimal_text is not None else row.parsed_decimal_value,
+        return [{"commodity_label": row.original_commodity_label, "value": market_exact_value(row),
             "original_numeric_value": row.original_numeric_value, "unit": row.normalized_unit,
             "reference_period": row.reference_period, "source_id": row.source_id,
             "evidence_page": row.physical_pdf_page, "row_locator": row.row_locator,

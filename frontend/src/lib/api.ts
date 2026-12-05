@@ -186,7 +186,7 @@ export interface MarketArrival {
   reference_period: string; state: string; original_district_label: string; normalized_district_label: string;
   historical_geographic_scope: string; original_commodity_label: string; normalized_commodity_label: string;
   commodity_aggregation_level: "individual" | "published_total"; statistical_measure: string;
-  original_numeric_value: string | null; parsed_numeric_value: string | null;
+  original_numeric_value: string | null; parsed_decimal_value: string | null;
   original_measurement_unit: string | null; normalized_unit: string | null;
   geographic_aggregation_level: "district" | "state"; physical_pdf_page: number; printed_page: number;
   table_identifier: string; table_title: string; section_title: string; row_locator: string; column_locator: string;

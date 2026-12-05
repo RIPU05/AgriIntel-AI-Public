@@ -9,19 +9,22 @@ export const metadata = { title: "Human review queue" };
 
 export default async function ReviewPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const query = parseReviewQueueQuery(await searchParams);
-  const [queueResult, readinessResult, districtResult] = await Promise.allSettled([
+  const [queueResult, readinessResult, districtResult, researchReadinessResult] = await Promise.allSettled([
     researchApi.reviewQueue({ ...query, limit: PAGE_SIZE + 1 }),
     researchApi.reviewReadiness(),
     researchApi.districts(),
+    researchApi.researchReadiness(),
   ]);
   const returned = queueResult.status === "fulfilled" ? queueResult.value : [];
   const records = returned.slice(0, PAGE_SIZE);
   const districts = districtResult.status === "fulfilled" ? districtResult.value : [];
+  const synthetic = researchReadinessResult.status === "fulfilled" && researchReadinessResult.value.data_context === "synthetic";
   const failure = queueResult.status === "rejected" ? queueResult.reason : null;
   const filtered = Boolean(query.district || query.review_status);
-  return <main id="main" className="workspace-page content-container review-page">
+  return <main id="main" tabIndex={-1} className="workspace-page content-container review-page">
     <div className="workspace-intro"><span className="eyebrow"><span className="eyebrow-rule" />Research workspace / decisions</span><h1>Review queue</h1><p>Inspect a source-backed claim before recording any local decision.</p></div>
     <ScopeDisclosure>This queue contains selected historical records awaiting review. Extraction is not human verification; queue size is not a coverage measure.</ScopeDisclosure>
+    {synthetic && <div className="synthetic-banner" role="status"><strong>SYNTHETIC DEMONSTRATION DATA</strong><span>Review queue records in this isolated database are fictional.</span></div>}
     <ReviewReadinessPanel readiness={readinessResult.status === "fulfilled" ? readinessResult.value : null} />
     <details className="review-filter-disclosure" open={Boolean(filtered)}><summary>Filter review queue{filtered ? " (active)" : ""}</summary>
       <form className="review-filters" action="/workspace/review" method="get">

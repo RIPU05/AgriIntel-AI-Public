@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+import sqlite3
 from fastapi.testclient import TestClient
 
 from agriintel.api import create_app
@@ -43,6 +44,8 @@ def test_market_api_filters_evidence_statistics_and_totals(tmp_path):
         assert client.get("/api/v1/markets/arrivals", params={"commodity": "wheat", "category": "rice"}).status_code == 422
         detail = client.get(f"/api/v1/markets/arrivals/{rows[0]['id']}")
         assert detail.status_code == 200 and detail.json()["source_id"] == "synthetic_market_source"
+        assert detail.json()["publisher"] == "Fictional Agricultural Evidence Lab"
+        assert detail.json()["original_url"].startswith("https://synthetic.invalid/")
         assert client.get(f"/api/v1/markets/arrivals/{rows[0]['id']}/evidence").status_code == 200
         stats = client.get("/api/v1/markets/statistics", params={"commodity": "wheat"}).json()
         assert stats["observation_count"] == 33 and stats["published_total_comparisons"][0]["status"] == "match"
@@ -66,3 +69,49 @@ def test_market_statistics_omits_conflicting_cells(tmp_path):
         stats = client.get("/api/v1/markets/statistics", params={"commodity": "wheat"}).json()
         assert stats["published_total_comparisons"] == []
         assert any("conflicting claims" in limitation for limitation in stats["limitations"])
+
+
+def test_market_missing_exact_decimal_column_fails_closed(tmp_path):
+    path = tmp_path / "synthetic-market-legacy-schema.sqlite3"
+    _install(path)
+    with sqlite3.connect(path) as connection:
+        connection.execute("ALTER TABLE market_arrivals DROP COLUMN parsed_decimal_text")
+    with TestClient(create_app(f"sqlite:///{path.as_posix()}", allow_test_client=True)) as client:
+        assert client.get("/api/v1/markets/readiness").json()["state"] == "incompatible_schema"
+        assert client.get("/api/v1/markets/arrivals").status_code == 503
+
+
+def test_market_legacy_numeric_row_uses_original_exact_text(tmp_path):
+    path = tmp_path / "synthetic-market-exact-fallback.sqlite3"
+    _install(path)
+    engine = make_engine(f"sqlite:///{path.as_posix()}")
+    with session_factory(engine)() as session, session.begin():
+        from agriintel import models
+        row = session.get(models.MarketArrival, 1)
+        row.original_numeric_value = "123456789012345.6789"
+        row.parsed_decimal_value = Decimal("123456789012345.6789")
+        row.parsed_decimal_text = None
+    engine.dispose()
+    with TestClient(create_app(f"sqlite:///{path.as_posix()}", allow_test_client=True)) as client:
+        row = client.get("/api/v1/markets/arrivals/1").json()
+        assert row["parsed_decimal_value"] == "123456789012345.6789"
+
+
+def test_market_published_totals_do_not_mix_independent_sources(tmp_path):
+    path = tmp_path / "synthetic-market-two-sources.sqlite3"
+    _install(path)
+    engine = make_engine(f"sqlite:///{path.as_posix()}")
+    result = _result()
+    second = result.model_copy(update={
+        "source_id": "synthetic_market_second", "source_sha256": "b" * 64,
+        "candidates": [row.model_copy(update={"source_id": "synthetic_market_second", "source_sha256": "b" * 64})
+                       for row in result.candidates],
+    })
+    with session_factory(engine)() as session:
+        persist_market_arrivals(session, result=second, retrieved_on=date(2026, 12, 5),
+            authorize_persistence=True, authorize_source_use=True)
+    engine.dispose()
+    with TestClient(create_app(f"sqlite:///{path.as_posix()}", allow_test_client=True)) as client:
+        comparisons = client.get("/api/v1/markets/statistics", params={"commodity": "wheat"}).json()["published_total_comparisons"]
+        assert len(comparisons) == 2
+        assert all(item["status"] == "match" and item["district_sum"] == "33" for item in comparisons)

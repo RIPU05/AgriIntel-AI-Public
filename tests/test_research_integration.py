@@ -30,8 +30,7 @@ def test_unavailable_domains_do_not_claim_a_search(synthetic_research_client):
     assert "no observations were searched" in response["answer_summary"].lower()
 
 
-def _four_domain_client(tmp_path):
-    path = tmp_path / "synthetic-four-domain-research.sqlite3"
+def _populate_four_domain(path):
     _install_synthetic_db(path)
     install_synthetic_market(path)
     engine = make_engine(f"sqlite:///{path.as_posix()}")
@@ -48,6 +47,11 @@ def _four_domain_client(tmp_path):
             session.add(_record("synthetic_integrated_fpo", district="Fictional North",
                 name="Fictional Cooperative", status="extracted", raw_date="12.Okt.19", normalized_date=None))
     engine.dispose()
+    return path
+
+
+def _four_domain_client(tmp_path):
+    path = _populate_four_domain(tmp_path / "synthetic-four-domain-research.sqlite3")
     return TestClient(create_app(f"sqlite:///{path.as_posix()}", allow_test_client=True))
 
 

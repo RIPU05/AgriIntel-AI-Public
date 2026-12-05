@@ -27,13 +27,11 @@ flowchart LR
 
 The deterministic query layer checks whether each domain schema exists and contains rows before querying it. A missing or empty dataset is disclosed, not searched or replaced by synthetic data. Responses retain source IDs and page/row locators; the existing detail routes expose fuller provenance. Synthetic-only databases receive a visible disclosure in Ask. Numeric observations are presented as original strings, not combined into new cross-domain totals. Units, periods, district boundaries and independent claims remain distinct. Current operation, shortages, surplus, ratios and investment conclusions are unsupported.
 
-## Stabilization backlog — not new feature scope
+## Stabilization status — not new feature scope
 
-- Audit crop SQLite numeric precision and market exact-Decimal schema compatibility without losing original text.
-- Review conflicting-claim aggregation and comparability rules; preserve independent source claims.
-- Make synthetic source metadata reproducible and verify fixture counts across test runs.
-- Resolve integrated-browser screenshot reliability, DevTools console errors/warnings, populated mobile visual verification and populated pagination-next checks.
-- Resolve source reuse/redistribution and external-processing rights, the MoFPI fingerprint discrepancy and authorization for genuine crop, market and infrastructure dataset activation.
+- Milestone 14 closed the confirmed local crop/market exact-decimal API defect, incompatible market text-schema behavior, incompatible and conflicting claim totals, and newly generated synthetic source metadata. The [release-readiness audit](./release-readiness.md) records exact tests and remaining limits.
+- Resolve integrated-browser screenshot reliability, CSS preload/prefetch warnings and final populated-mobile visual approval. Populated crop and market Next/Previous pagination were exercised in Milestone 14.
+- Resolve source reuse/redistribution and external-processing rights, the later MoFPI brief's intended artifact identity and authorization for genuine crop, market and infrastructure dataset activation. The ignored local MoFPI file matched its original acquisition hash on recheck.
 - Complete any deferred live AI evaluation only under separate explicit authorization; no external AI request is part of this integration.
 
 The [research methodology](./research-methodology.md), [source rights register](./source-rights-register.md), [AI architecture](./ai-intelligence-architecture.md) and domain-specific architecture documents remain the detailed authorities for those boundaries.

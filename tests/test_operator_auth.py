@@ -4,6 +4,7 @@ from datetime import date
 
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
+import pytest
 
 from agriintel import models
 from agriintel.api import create_app
@@ -30,9 +31,19 @@ def test_no_default_operator_and_secure_cookie_option(tmp_path, monkeypatch):
     with TestClient(create_app(f"sqlite:///{path.as_posix()}", enforce_auth=True)) as client:
         assert login(client).status_code == 503
         assert client.get("/api/v1/records").status_code == 401
+        assert client.get("/docs").status_code == 404
+        assert client.get("/openapi.json").status_code == 404
+        assert client.post("/api/v1/auth/login", content=b"{" + b"x" * 3000,
+            headers={"Content-Type": "application/json"}).status_code == 413
     monkeypatch.setenv("AGRIINTEL_COOKIE_SECURE", "1")
     with configured_client(tmp_path, monkeypatch) as client:
         assert "secure" in login(client).headers["set-cookie"].lower()
+
+
+def test_test_client_bypass_cannot_be_enabled_outside_pytest(tmp_path, monkeypatch):
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    with pytest.raises(RuntimeError):
+        create_app(f"sqlite:///{(tmp_path / 'synthetic-bypass.sqlite3').as_posix()}", allow_test_client=True)
 
 
 def test_operator_login_cookie_csrf_logout_and_direct_api_denial(tmp_path, monkeypatch):
@@ -46,7 +57,9 @@ def test_operator_login_cookie_csrf_logout_and_direct_api_denial(tmp_path, monke
         assert response.status_code == 200
         assert "httponly" in response.headers["set-cookie"].lower()
         assert "samesite=strict" in response.headers["set-cookie"].lower()
-        assert client.get("/api/v1/records").status_code == 200
+        records = client.get("/api/v1/records")
+        assert records.status_code == 200
+        assert records.headers.get("cache-control") == "no-store"
         csrf = client.get("/api/v1/auth/session").json()["csrf_token"]
         assert client.post("/api/v1/ai/research/query", json={"question": "List FPO rows"}).status_code == 403
         assert client.post("/api/v1/ai/research/query", headers={"X-CSRF-Token": csrf},
@@ -100,3 +113,23 @@ def test_review_identity_cannot_be_spoofed(tmp_path, monkeypatch):
             "expected_updated_at": record["updated_at"]})
         assert response.status_code == 200, response.text
         assert response.json()["event"]["reviewer"] == "fictional-operator"
+
+
+def test_permitted_synthetic_export_requires_operator_and_csrf(tmp_path, monkeypatch):
+    with configured_client(tmp_path, monkeypatch, export_mode="local") as client:
+        with session_factory(client.app.state.engine)() as session, session.begin():
+            session.add(models.Source(id="synthetic_export_source", title="Fictional export source",
+                publisher="Fictional Research Office", original_url="https://synthetic.invalid/export",
+                publication_date=None, retrieval_date=date(2026, 12, 5), source_sha256="d" * 64,
+                reference_period_notes="Fictional historical listing"))
+            session.add(_record("synthetic_export_source", district="Fictional North",
+                name="Fictional Export Cooperative", status="extracted", raw_date=None, normalized_date=None))
+        assert client.post("/api/v1/reports/export", json={"format": "csv", "confirmed": True}).status_code == 401
+        assert login(client).status_code == 200
+        assert client.get("/api/v1/reports/readiness").json()["enabled"] is True
+        assert client.post("/api/v1/reports/export", json={"format": "csv", "confirmed": True}).status_code == 403
+        csrf = client.get("/api/v1/auth/session").json()["csrf_token"]
+        exported = client.post("/api/v1/reports/export", headers={"X-CSRF-Token": csrf},
+            json={"format": "csv", "confirmed": True})
+        assert exported.status_code == 200
+        assert b"Fictional Export Cooperative" in exported.content

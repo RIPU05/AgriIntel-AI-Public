@@ -16,7 +16,7 @@ The public website and `/health` remain public. All `/api/v1/` research and work
 - Existing operational workflows: `POST /api/v1/extraction/preview`, `POST /api/v1/imports`, `POST /api/v1/records/{id}/review`, `POST /api/v1/reports/export`, and `POST /api/v1/ai/evidence-analysis`. All require authentication and CSRF, then retain their independent loopback, test-copy, source-use, mode, fingerprint, export and external-processing gates. No operator can use authentication to migrate or activate the genuine database.
 - `POST /api/v1/auth/login` is the sole unauthenticated API action. `GET /api/v1/auth/session` requires the session cookie; `POST /api/v1/auth/logout` additionally requires CSRF. `/health` returns only an availability flag.
 
-Authenticated review decisions record the operator ID from the server session, ignoring any client-provided reviewer name. Historical self-reported review records remain unchanged. The normal genuine preview uses the ignored Milestone 12E helper only to set `PRAGMA query_only=ON` and skip startup DDL; that temporary helper is **not** production authentication or a deployment security control.
+Authenticated review decisions record the operator ID from the server session, ignoring any client-provided reviewer name. Historical self-reported review records remain unchanged. Normal API startup now uses an existing-file SQLite read-only URI, verifies `PRAGMA query_only=ON` and skips startup DDL when `AGRIINTEL_DATABASE_READ_ONLY=1` (the default for an unspecified application URL). The ignored Milestone 12E helper is no longer required and is **not** production authentication or a deployment security control.
 
 ## Remaining requirements
 

@@ -14,6 +14,10 @@ def test_demo_database_is_reproducible_and_has_three_separate_categories(tmp_pat
         assert session.scalar(select(func.count()).select_from(models.InfrastructureProject)) == 3
         assert session.scalar(select(models.InfrastructureColdStorageStatistic.parsed_decimal_text).where(models.InfrastructureColdStorageStatistic.original_numeric_value == "0")) == "0"
         assert session.scalar(select(models.InfrastructureColdStorageStatistic.parsed_decimal_text).where(models.InfrastructureColdStorageStatistic.original_numeric_value == "-")) is None
+        assert all("NHB" not in row.column_locator and "NHB" not in row.table_section_locator
+            for row in session.scalars(select(models.InfrastructureColdStorageStatistic)))
+        assert all("Rajasthan project row" not in row.row_locator
+            for row in session.scalars(select(models.InfrastructureProject)))
     engine.dispose()
 
 

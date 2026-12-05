@@ -40,7 +40,7 @@ class OperatorAuth:
 
     def login(self, username: str, password: str, address: str) -> tuple[str, str]:
         if not self.operator or not self.password_hash:
-            raise HTTPException(503, "Operator authentication is not configured")
+            raise HTTPException(503, "Authentication unavailable")
         key = address or "unknown"
         now = time.monotonic()
         with self.lock:
