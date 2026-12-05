@@ -8,7 +8,7 @@ This checklist reflects the requirements confirmed by the official submission fo
 - **Public repository name:** `AgriIntel-AI-Public`
 - **Release version:** `v1.0.0`
 - **Workshop date:** 27 November 2026
-- **Initial project commit:** `commit reference unavailable in sanitized history`, dated 1 December 2026 (`git log --reverse` in this sanitized candidate). This is after the workshop date. The exact challenge-window opening and closing dates were not supplied in the repository, so eligibility against the window **cannot yet be confirmed**; obtain organizer confirmation.
+- **Initial project commit:** `0dfbda4496286bc9dcea2a0ee691f212be2285a4`, dated 1 December 2026 (sanitized root commit). This is after the workshop date. The exact challenge-window opening and closing dates were not supplied in the repository, so eligibility against the window **cannot yet be confirmed**; obtain organizer confirmation.
 
 ## Requirement status
 

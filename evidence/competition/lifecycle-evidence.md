@@ -1,6 +1,6 @@
 # Official eight-stage lifecycle map
 
-The official submission form confirms these exact stage names: **Understand, Plan, Build, Test, Review, Document, Ship, Automate**. This map aligns authentic repository evidence to those terms; it does not assert that every stage ended in public release. Historical terms in the [lifecycle tracker](../lifecycle-tracker.md) are retained where needed to describe the work as it was recorded at the time. Hashes below are abbreviated local Git commits; verify from the repository root with `git show <hash>`.
+The official submission form confirms these exact stage names: **Understand, Plan, Build, Test, Review, Document, Ship, Automate**. This map aligns authentic repository evidence to those terms; it does not assert that every stage ended in public release. Historical terms in the [lifecycle tracker](../lifecycle-tracker.md) are retained where needed to describe the work as it was recorded at the time. Historical commit references pruned or absent from the sanitized candidate are explicitly marked unavailable; no replacement IDs are inferred. The mapped sanitized root commit is recorded in the submission checklist.
 
 ## 1. Understand
 
