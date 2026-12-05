@@ -19,7 +19,9 @@ from .ai.research import ResearchQuery, ResearchQueryError, ResearchResponse, Re
 from .ai.schemas import AnalysisRequest, AnalysisResponse, Readiness
 from .ai.service import AIService
 from .ai.validation import InvalidAnalysis
-from .database import crop_schema_installed, initialize, make_engine, market_schema_installed, needs_review_upgrade, session_factory
+from .infrastructure_api import register_infrastructure_routes
+from .database import (crop_schema_installed, initialize, make_engine,
+                       market_schema_installed, needs_review_upgrade, session_factory)
 
 MAX_CSV_XLSX_BYTES = 10 * 1024 * 1024
 MAX_PDF_BYTES = 20 * 1024 * 1024
@@ -52,6 +54,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
     app = FastAPI(title="AgriIntel AI local research API", lifespan=lifespan)
     app.state.engine = engine
     app.state.ai_service = ai_service
+    register_infrastructure_routes(app, engine=engine, session_factory=sessions)
 
     @app.middleware("http")
     async def reject_unready_import_before_body(request: Request, call_next):

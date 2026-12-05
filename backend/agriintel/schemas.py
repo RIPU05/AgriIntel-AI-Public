@@ -317,3 +317,111 @@ class MarketPublishedTotalOut(BaseModel):
     evidence_page: int
     row_locator: str
     column_locator: str
+
+
+InfrastructureReviewStatus = Literal["extracted", "needs_review", "human_verified", "rejected"]
+
+
+class InfrastructureReadiness(BaseModel):
+    state: Literal["infrastructure_schema_not_installed", "empty", "synthetic_test_dataset", "authorized_genuine_dataset", "restricted_source_access", "database_unavailable", "incompatible_schema"]
+    schema_installed: bool
+    observation_count: int
+    data_context: Literal["none", "synthetic", "genuine_restricted", "genuine_authorized"]
+    writes_enabled: bool
+    prerequisites: list[str]
+
+
+class InfrastructureWarehouseOut(BaseModel):
+    id: int
+    source_id: str
+    source_title: str
+    publisher: str
+    original_url: str
+    source_sha256: str
+    source_row_number: int
+    original_warehouse_location: str | None
+    normalized_warehouse_location: str | None
+    original_district_label: str | None
+    normalized_district_label: str | None
+    state: str
+    facility_classification: str
+    reference_date: str | None
+    physical_pdf_page: int
+    printed_page: int | None
+    evidence_locator: str
+    extraction_warnings: list[str]
+    quality_issues: list[str]
+    review_status: InfrastructureReviewStatus
+
+
+class InfrastructureColdStorageOut(BaseModel):
+    id: int
+    source_id: str
+    source_title: str
+    publisher: str
+    original_url: str
+    source_sha256: str
+    reference_period: str
+    state: str
+    district: str | None
+    geographic_aggregation_level: Literal["state", "district"]
+    facility_category: str
+    statistical_measure: str
+    original_numeric_value: str | None
+    parsed_decimal_value: Decimal | None
+    original_measurement_unit: str | None
+    normalized_measurement_unit: str | None
+    statistical_category_level: str | None
+    physical_pdf_page: int
+    printed_page: int | None
+    table_section_locator: str
+    row_locator: str
+    column_locator: str
+    extraction_warnings: list[str]
+    quality_issues: list[str]
+    review_status: InfrastructureReviewStatus
+
+
+class InfrastructureProjectOut(BaseModel):
+    id: int
+    source_id: str
+    source_title: str
+    publisher: str
+    original_url: str
+    source_sha256: str
+    original_project_name: str | None
+    official_project_identifier: str | None
+    original_district_label: str | None
+    normalized_district_label: str | None
+    state: str
+    original_project_category: str
+    reference_date: str
+    original_project_cost: str | None
+    parsed_project_cost: Decimal | None
+    original_revised_grant: str | None
+    parsed_revised_grant: Decimal | None
+    original_monetary_unit: str
+    normalized_monetary_unit: str
+    original_reported_status: str | None
+    normalized_project_status: Literal["completed", "under_implementation", "unknown"]
+    physical_pdf_page: int
+    printed_page: int | None
+    row_locator: str
+    extraction_warnings: list[str]
+    quality_issues: list[str]
+    review_status: InfrastructureReviewStatus
+
+
+class InfrastructureCoverageOut(BaseModel):
+    values: list[str]
+
+
+class InfrastructureStatisticsOut(BaseModel):
+    warehouse_directory_records: int
+    warehouse_directory_districts: int
+    cold_storage_observations: int
+    project_records: int
+    project_status_counts: dict[str, int]
+    unresolved_value_count: int
+    review_status_counts: dict[str, int]
+    limitations: list[str]

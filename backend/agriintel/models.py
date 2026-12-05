@@ -184,3 +184,121 @@ class CropStatistic(Base):
     claim_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
     source: Mapped[Source] = relationship()
+
+
+class InfrastructureImportRun(Base):
+    """Import audit shared by the three infrastructure observation families."""
+
+    __tablename__ = "infrastructure_import_runs"
+    __table_args__ = (UniqueConstraint("source_id", "input_sha256"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"), nullable=False)
+    input_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    record_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    inserted_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    skipped_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    conflicting_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rejected_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_information: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[Source] = relationship()
+
+
+class InfrastructureWarehouse(Base):
+    """A privacy-minimized warehouse directory observation, not a verified facility."""
+
+    __tablename__ = "infrastructure_warehouses"
+    __table_args__ = (UniqueConstraint("source_id", "claim_sha256"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"), nullable=False)
+    import_run_id: Mapped[int] = mapped_column(ForeignKey("infrastructure_import_runs.id"), nullable=False)
+    source_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_row_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    original_warehouse_location: Mapped[str | None] = mapped_column(Text)
+    normalized_warehouse_location: Mapped[str | None] = mapped_column(Text)
+    original_district_label: Mapped[str | None] = mapped_column(Text)
+    normalized_district_label: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(Text, nullable=False)
+    facility_classification: Mapped[str] = mapped_column(String(50), nullable=False)
+    reference_date: Mapped[str | None] = mapped_column(String(30))
+    physical_pdf_page: Mapped[int] = mapped_column(Integer, nullable=False)
+    printed_page: Mapped[int | None] = mapped_column(Integer)
+    evidence_locator: Mapped[str] = mapped_column(Text, nullable=False)
+    extraction_warnings: Mapped[list] = mapped_column(JSON, nullable=False)
+    quality_issues: Mapped[list] = mapped_column(JSON, nullable=False)
+    review_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    claim_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    source: Mapped[Source] = relationship()
+
+
+class InfrastructureColdStorageStatistic(Base):
+    """A historical cold-storage statistic kept separate from facility records."""
+
+    __tablename__ = "infrastructure_cold_storage_statistics"
+    __table_args__ = (UniqueConstraint("source_id", "claim_sha256"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"), nullable=False)
+    import_run_id: Mapped[int] = mapped_column(ForeignKey("infrastructure_import_runs.id"), nullable=False)
+    source_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    reference_period: Mapped[str] = mapped_column(String(30), nullable=False)
+    state: Mapped[str] = mapped_column(Text, nullable=False)
+    district: Mapped[str | None] = mapped_column(Text)
+    geographic_aggregation_level: Mapped[str] = mapped_column(String(30), nullable=False)
+    facility_category: Mapped[str] = mapped_column(Text, nullable=False)
+    statistical_measure: Mapped[str] = mapped_column(String(50), nullable=False)
+    original_numeric_value: Mapped[str | None] = mapped_column(Text)
+    parsed_decimal_text: Mapped[str | None] = mapped_column(Text)
+    original_measurement_unit: Mapped[str | None] = mapped_column(String(50))
+    normalized_measurement_unit: Mapped[str | None] = mapped_column(String(50))
+    statistical_category_level: Mapped[str | None] = mapped_column(String(50))
+    physical_pdf_page: Mapped[int] = mapped_column(Integer, nullable=False)
+    printed_page: Mapped[int | None] = mapped_column(Integer)
+    table_section_locator: Mapped[str] = mapped_column(Text, nullable=False)
+    row_locator: Mapped[str] = mapped_column(Text, nullable=False)
+    column_locator: Mapped[str] = mapped_column(Text, nullable=False)
+    extraction_warnings: Mapped[list] = mapped_column(JSON, nullable=False)
+    quality_issues: Mapped[list] = mapped_column(JSON, nullable=False)
+    review_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    claim_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    source: Mapped[Source] = relationship()
+
+
+class InfrastructureProject(Base):
+    """A development-project observation, never an operational facility claim."""
+
+    __tablename__ = "infrastructure_projects"
+    __table_args__ = (UniqueConstraint("source_id", "claim_sha256"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"), nullable=False)
+    import_run_id: Mapped[int] = mapped_column(ForeignKey("infrastructure_import_runs.id"), nullable=False)
+    source_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    original_project_name: Mapped[str | None] = mapped_column(Text)
+    official_project_identifier: Mapped[str | None] = mapped_column(Text)
+    original_district_label: Mapped[str | None] = mapped_column(Text)
+    normalized_district_label: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(Text, nullable=False)
+    original_project_category: Mapped[str] = mapped_column(Text, nullable=False)
+    reference_date: Mapped[str] = mapped_column(String(30), nullable=False)
+    original_project_cost: Mapped[str | None] = mapped_column(Text)
+    parsed_project_cost_text: Mapped[str | None] = mapped_column(Text)
+    original_revised_grant: Mapped[str | None] = mapped_column(Text)
+    parsed_revised_grant_text: Mapped[str | None] = mapped_column(Text)
+    original_monetary_unit: Mapped[str] = mapped_column(String(50), nullable=False)
+    normalized_monetary_unit: Mapped[str] = mapped_column(String(50), nullable=False)
+    original_reported_status: Mapped[str | None] = mapped_column(Text)
+    normalized_project_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    physical_pdf_page: Mapped[int] = mapped_column(Integer, nullable=False)
+    printed_page: Mapped[int | None] = mapped_column(Integer)
+    row_locator: Mapped[str] = mapped_column(Text, nullable=False)
+    extraction_warnings: Mapped[list] = mapped_column(JSON, nullable=False)
+    quality_issues: Mapped[list] = mapped_column(JSON, nullable=False)
+    review_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    claim_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    source: Mapped[Source] = relationship()
