@@ -1,7 +1,7 @@
 # Continuous validation
 
 The public repository uses `.github/workflows/ci.yml` as a reproducible,
-read-only validation gate. It runs for pull requests targeting `main`, pushes
+read-only validation workflow. It runs for pull requests targeting `main`, pushes
 to `main`, and manual `workflow_dispatch` requests.
 
 ## Checks
@@ -56,6 +56,8 @@ npm.cmd run build
 ```
 
 Automation makes these existing release checks repeatable for every proposed
-change and records failures before a change can be reviewed or merged. A
+change and reports failures for review. This workflow does not configure
+repository branch protection or required checks; repository administrators
+must enable those rules separately if CI is to be a merge requirement. A
 successful local run is not a claim that GitHub Actions has passed; consult
 the workflow run after this branch is published and opened for review.
