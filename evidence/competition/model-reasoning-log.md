@@ -9,7 +9,7 @@
 | Current Milestone 16 session metadata | Available session metadata reported working directory/status/Git context, but no model ID or effort field | Session metadata alone does not establish a model or effort setting. |
 | Owner-reported screenshot confirmation for Milestone 16 | Owner identifies the screenshot as showing **GPT-6-Sol** with **Medium** reasoning effort on 5 December 2026 | Record as owner-provided evidence for this milestone only. The original screenshot remains private and was not independently inspected for publication here. |
 | AgriIntel application API model | [AI architecture](../../docs/ai-intelligence-architecture.md) and [evaluation methodology](../../docs/ai-evaluation-methodology.md) document configurable `gpt-6-luna` | This is the **application provider model**, not the Codex model used to build the repository. |
-| Live application model result | [11A.2 methodology result](../../docs/ai-evaluation-methodology.md#milestone-11a2-live-result), commit `a7e542d` | One synthetic smoke attempt returned HTTP 401 before model output; no grounding, usage, cost or quality result was established. |
+| Live application model result | [11A.2 methodology result](../../docs/ai-evaluation-methodology.md#milestone-11a2-live-result), commit `commit reference unavailable in sanitized history` | One synthetic smoke attempt returned HTTP 401 before model output; no grounding, usage, cost or quality result was established. |
 
 ## Selection log — one owner-confirmed milestone, no backfilled history
 
