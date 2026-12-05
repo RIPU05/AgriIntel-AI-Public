@@ -13,6 +13,7 @@ Source-derived record values, extracted research tables, restricted excerpts, un
 - **Milestone 15 — 2026-12-05:** synthetic demonstration setup, validation, and safety boundaries.
 - **Milestone 16 — 2026-12-05:** Codex competition evidence pack, model/effort evidence limitations, and link/reference checks.
 - **Milestone 17 — 2026-12-05:** publication audit and exact-commit runnable-release validation.
+- **Phase 18B — 2026-12-05:** added bounded GitHub Actions backend/frontend validation on `competition/ci-validation`; local checks passed, while no remote Actions result is claimed before publication.
 
 ## Publication sanitization follow-up — 2026-12-05
 

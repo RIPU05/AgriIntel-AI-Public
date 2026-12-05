@@ -24,4 +24,6 @@ npx.cmd eslint src
 npm.cmd run build
 ```
 
-The [AGENTS.md](./AGENTS.md) policy, [development log](./docs/development-log.md) and [lifecycle tracker](./evidence/lifecycle-tracker.md) preserve the evidence-first process. Private screenshots, source documents, imports, exports, credentials and local databases are ignored. The public GitHub release, full Codex Evidence Pack and competition submission have not been performed here.
+The [AGENTS.md](./AGENTS.md) policy, [development log](./docs/development-log.md) and [lifecycle tracker](./evidence/lifecycle-tracker.md) preserve the evidence-first process. Private screenshots, source documents, imports, exports, credentials and local databases are ignored. The approved public GitHub release and Codex Evidence Pack are published; competition submission has not been performed here.
+
+The [continuous validation guide](./docs/ci-validation.md) documents the GitHub Actions backend and frontend checks used for review. It does not deploy the application or make external AI requests.
