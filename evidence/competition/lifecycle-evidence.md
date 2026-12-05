@@ -1,51 +1,51 @@
 # Official eight-stage lifecycle map
 
-The official submission form confirms these exact stage names: **Understand, Plan, Build, Test, Review, Document, Ship, Automate**. This map aligns authentic repository evidence to those terms; it does not assert that every stage ended in public release. Historical terms in the [lifecycle tracker](../lifecycle-tracker.md) are retained where needed to describe the work as it was recorded at the time. Historical commit references pruned or absent from the sanitized candidate are explicitly marked unavailable; no replacement IDs are inferred. The mapped sanitized root commit is recorded in the submission checklist.
+The official submission form confirms these exact stages: **Understand, Plan, Build, Test, Review, Document, Ship, Automate**. The map relates authentic project artifacts to the stages; it does not imply that every stage ended in public release. Historical wording in the [lifecycle tracker](../lifecycle-tracker.md) remains where it records past activity. Commit IDs below are surviving, verified examples—not replacements for pruned originals. Other original references remain explicitly marked unavailable.
 
 ## 1. Understand
 
-- **Objective/activity:** define a defensible district-level research problem and inspect official-source access, granularity and rights. Codex read [requirements](../../docs/product-requirements.md), [methodology](../../docs/research-methodology.md) and [source audit](../../docs/source-acquisition-audit.md); browser/HTTP source inspection was an external tool, not a license grant.
-- **Capability/evidence:** repository understanding and evidence-first source research; commits `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`.
-- **Challenge → decision → outcome:** fragmented official pages, blocked downloads and unknown reuse rights led to source-specific provenance and explicit unavailable states, not inferred nationwide coverage. **Limit:** source permissions and researcher validation remain open.
+- **Activity/evidence:** established the district-level research goal, evidence rules, source boundaries, and product requirements in [requirements](../../docs/product-requirements.md) and [methodology](../../docs/research-methodology.md).
+- **Verified commits:** `0dfbda4` added the requirements, architecture, schema, decisions, and methodology; `9e68ae9` added product-design and UX-planning documents.
+- **Limit:** these artifacts establish the project framing, not independent researcher or market validation. Some original stage-specific commit references are unavailable after sanitization.
 
 ## 2. Plan
 
-- **Objective/activity:** constrain scope, architecture, workflows and risks before implementation. Codex developed [UX research planning](../../docs/design/ux-research-plan.md), [workspace interaction architecture](../../docs/design/information-architecture.md) and [research architecture](../../docs/architecture.md).
-- **Capability/evidence:** decomposition into milestones and domain boundaries; commits `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`.
-- **Challenge → decision → outcome:** FPO, crop, market and infrastructure have different measures and rights; the owner later froze feature scope and Codex kept them separate. **Limit:** no independent interviews or researcher validation are claimed.
+- **Activity/evidence:** planned user journeys, feature prioritization, UX research, and workspace interactions in the [design plan](../../docs/design/ux-research-plan.md) and linked design specifications.
+- **Verified commit:** `9e68ae9` adds the product design brief, feature prioritization, and UX research plan.
+- **Limit:** planned hypotheses are not user interviews or validated demand; no such activity is claimed.
 
 ## 3. Build
 
-- **Objective/activity:** create the existing backend, frontend and four research workspaces, preserving source metadata and advisory review states. Examples: [API](../../backend/agriintel/api.py), [models](../../backend/agriintel/models.py), [typed client](../../frontend/src/lib/api.ts).
-- **Capability/evidence:** Python/FastAPI/SQLAlchemy and Next.js/TypeScript multi-file editing; commits `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`.
-- **Challenge → decision → outcome:** genuine non-FPO schemas were unavailable, so workspaces fail closed and synthetic data is visibly isolated. **Limit:** no production deployment.
+- **Activity/evidence:** implemented backend APIs/data models and later crop research APIs; release stabilization also updated frontend workflows. See [backend API](../../backend/agriintel/api.py), [models](../../backend/agriintel/models.py), and [typed frontend client](../../frontend/src/lib/api.ts).
+- **Verified commits:** `2dcfbe7` adds the FastAPI/SQLAlchemy backend and API tests; `309d9bc` adds crop API/persistence safeguards and tests; `9c2b541` updates the existing workflows and regression tests.
+- **Limit:** commits verify software changes, not agricultural validity, production deployment, or public data rights.
 
 ## 4. Test
 
-- **Objective/activity:** validate provenance, zero/missing distinctions, gates, and UI behavior with isolated fixtures. [Regression tests](../../tests/), [demo verifier](../../tests/test_competition_demo.py) and the [Milestone 15 log](../../docs/development-log.md) record 119 original-workspace backend passes, 118 clean-copy passes, TypeScript/ESLint/build success and browser interactions. Debugging evidence is mapped here where it concerns reproducing defects and retesting fixes; the tracker preserves historical “Debug” wording.
-- **Capability/evidence:** terminal execution, pytest, TypeScript tooling, and browser/Playwright checks; commits `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`.
-- **Challenge → decision → outcome:** schema-valid responses alone cannot establish agricultural truth, so tests include exact numeric, evidence and abstention checks. **Limit:** tests do not establish genuine statistical validity or full usability.
+- **Activity/evidence:** tested API contracts, numeric/provenance behavior, guarded workflows, and synthetic release setup. See [tests](../../tests/), [demo verifier](../../tests/test_competition_demo.py), and historical results in the [development log](../../docs/development-log.md).
+- **Verified commits:** `2dcfbe7` includes API tests; `309d9bc` includes crop API/migration tests; `9c2b541` includes auth and read-only database tests; `0e379a3` adds demo fixture tests.
+- **Limit:** the recorded baselines are historical, not fresh validation for this documentation update. Tests establish behavior on fixtures, not genuine statistical truth or complete usability. The tracker retains historical “Debug” terminology where applicable.
 
 ## 5. Review
 
-- **Objective/activity:** assess rights, privacy, security, defects and diff scope. The [crop precision/conflict tests](../../tests/test_crop_api.py), [market tests](../../tests/test_market_api.py) and [security tests](../../tests/test_operator_auth.py) exposed issues that were reviewed and corrected; Codex also reviewed [source rights](../../docs/source-rights-register.md), [operator boundaries](../../docs/authentication-authorization.md) and the [release gate](../../docs/release-readiness.md).
-- **Capability/evidence:** focused code review, rights/source-use analysis, authentication and reviewer-spoofing checks; commits `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`.
-- **Challenge → decision → outcome:** public availability was not treated as a reuse grant; public genuine-data release was marked **NO-GO**, with no genuine activation. **Limit:** owner/source-specific rights decisions and deployment security review remain manual.
+- **Activity/evidence:** reviewed authentication, CSRF, read-only startup, source boundaries, and release risks. Relevant artifacts include [auth tests](../../tests/test_operator_auth.py), [read-only database tests](../../tests/test_database_read_only.py), and the [source-rights register](../../docs/source-rights-register.md).
+- **Verified commits:** `9c2b541` adds/updates read-only and operator-auth tests and changes; `65a6dc1` adds synthetic-only evaluation bounds and tests.
+- **Limit:** these are scoped engineering/privacy controls, not a production security certification or third-party rights grant. The clean clone is GO for publication preparation; this is not a claim that public publication has happened.
 
 ## 6. Document
 
-- **Objective/activity:** preserve decisions, methods, lifecycle evidence and runnable setup without raw private sessions. Codex updated [README](../../README.md), [development log](../../docs/development-log.md), [lifecycle tracker](../lifecycle-tracker.md) and [demo guide](../../docs/competition-demo.md).
-- **Capability/evidence:** technical documentation and scoped Git history; commits `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`.
-- **Challenge → decision → outcome:** prior local artifacts and unobservable model settings required explicit caveats; the guide distinguishes fictional demo from restricted research. **Limit:** owner-approved screenshots and verified historical Codex model/effort metadata are still missing.
+- **Activity/evidence:** maintained requirements, methods, development history, lifecycle alignment, release instructions, and the [Codex Evidence Pack](./README.md).
+- **Verified commits:** `0dfbda4` establishes project documentation; `a5e0019` updates the evidence index/checklist to the official stage terminology; `92ec53b` corrects the sanitized root reference and states how unavailable commits are handled.
+- **Limit:** private raw conversations and unavailable original commit IDs are not reconstructed or inferred.
 
 ## 7. Ship
 
-- **Objective/activity:** prepare a runnable release artifact and communicate how to start it locally. The [synthetic demonstration guide](../../docs/competition-demo.md) provides clean setup, fixture generation, private operator setup, loopback startup, walkthrough and shutdown instructions; its existing validation produced 268 fictional records.
-- **Capability/evidence:** reproducible local setup and release-boundary documentation; commits `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`.
-- **Challenge → decision → outcome:** prepare a runnable synthetic source release rather than claim a live service or expose genuine research data. **Limit/status:** **public shipment is not complete**. No proposed public repository or release URL is claimed to exist, the original repository is owner-confirmed private, prior public exposure may persist in copies, and competition submission has not occurred.
+- **Activity/evidence:** prepared a source-only local release with setup instructions and an overwrite-refusing fictional fixture. See the [runnable demo guide](../../docs/competition-demo.md) and [working result](./working-result.md).
+- **Verified commits:** `0e379a3` adds the fixture generator and tests; `4fba9cd` adds the resolved Python lock and third-party notices; `92ec53b` records the final evidence-reference correction.
+- **Limit/status:** **publication remains pending**. The clean clone was verified GO for publication preparation; no public repository, published release URL, deployment, or submission is claimed.
 
 ## 8. Automate
 
-- **Objective/activity:** make existing extraction, checks and demonstration repeatable. Source-specific [crop](../../backend/agriintel/crop_extract.py), [market](../../backend/agriintel/market_arrival_extract.py) and [infrastructure](../../backend/agriintel/infrastructure/) adapters feed guarded persistence and [automated tests](../../tests/); the [demo script](../../scripts/create_synthetic_demo.py) verifies 268 fictional records and refuses overwrites.
-- **Capability/evidence:** bounded local Python automation and reproducible setup; commits `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`, `commit reference unavailable in sanitized history`.
-- **Challenge → decision → outcome:** automation must not bypass source rights, so genuine ingestion/verification stays gated while synthetic tests and setup run. **Limit:** no committed CI workflow, scheduled data refresh, automatic human verification or public deployment is claimed; these are optional, not required by the supplied official requirements.
+- **Activity/evidence:** committed repeatable synthetic-fixture generation and evaluation controls; see [demo script](../../scripts/create_synthetic_demo.py), [demo tests](../../tests/test_competition_demo.py), and [evaluation runner](../../backend/agriintel/ai/evaluation.py).
+- **Verified commits:** `0e379a3` adds the 268-record synthetic fixture generator/verifier and tests; `65a6dc1` adds the bounded synthetic evaluation runner and tests.
+- **Limit:** no CI workflow, scheduled refresh, automatic verification, or public deployment is claimed; these are optional, not required by the supplied competition requirements.
