@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import date
+from argon2 import PasswordHasher
 
 import pytest
 from fastapi.testclient import TestClient
@@ -57,6 +58,27 @@ def test_readiness_and_csv_preview_preserve_values_and_do_not_write(preview_clie
     assert payload["candidates"][1]["unresolved_values"]
     assert payload["candidates"][2]["quality_issues"]
     assert preview_client.get("/api/v1/records").json() == before
+
+
+def test_operator_document_preview_remains_non_persistent(preview_client, monkeypatch):
+    monkeypatch.setenv("AGRIINTEL_OPERATOR_ID", "fictional-operator")
+    monkeypatch.setenv("AGRIINTEL_OPERATOR_PASSWORD_HASH", PasswordHasher().hash("fictional-test-password"))
+    url = str(preview_client.app.state.engine.url)
+    with TestClient(create_app(url, allow_test_client=True, enforce_auth=True)) as client:
+        body = {"source_id": SOURCE_ID}
+        files = {"document": ("SYNTHETIC-preview.csv", csv_bytes(
+            '4,13,Synthetic State,Example District,Fictional Orchard Co-op,12/03/2020,'))}
+        assert client.post("/api/v1/extraction/preview", data=body, files=files).status_code == 401
+        assert client.post("/api/v1/auth/login", json={"username": "fictional-operator",
+            "password": "fictional-test-password"}).status_code == 200
+        csrf = client.get("/api/v1/auth/session").json()["csrf_token"]
+        before = client.get("/api/v1/records").json()
+        response = client.post("/api/v1/extraction/preview", headers={"X-CSRF-Token": csrf},
+            data=body, files=files)
+        assert response.status_code == 200, response.text
+        assert response.json()["candidate_count"] == 1
+        assert response.json()["persistence"] == "preview_only"
+        assert client.get("/api/v1/records").json() == before
 
 
 def test_reconciliation_distinguishes_conflict_similarity_and_no_evidence(preview_client):
