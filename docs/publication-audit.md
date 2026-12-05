@@ -4,7 +4,7 @@
 
 ## Scope and method
 
-- Audited exact local commit `dd972ee2a1ee0895aef8b99eee744da130403cc8` on `main` (46 commits, 40 ahead of upstream at preflight), not the unrelated uncommitted design files. The clean local clone resolved to the same hash and had no genuine database, private research directory, imports, exports, private screenshots, virtual environment or Node modules before setup.
+- Audited exact local commit `0e67cd1189b05b098af896e9b9bd059928fbca6a` on `main` (46 commits, 40 ahead of upstream at preflight), not the unrelated uncommitted design files. The clean local clone resolved to the same hash and had no genuine database, private research directory, imports, exports, private screenshots, virtual environment or Node modules before setup.
 - Inventoried 251 tracked paths; checked ignored-path rules, current tracked text and 572 reachable historical text blobs against genuine FPO names using a read-only SQLite connection. The audit emitted only file paths and match counts, never row values. A pattern scan covered obvious token/key assignments and user paths; it is not a complete secret-scanning guarantee.
 - Reviewed the [rights register](./source-rights-register.md), [release gate](./release-readiness.md), [competition demo](./competition-demo.md), tracked asset provenance and Markdown links from the clean clone. The [Codex model log](../evidence/competition/model-reasoning-log.md) already contains the owner-reported Milestone 16 `GPT-6-Sol / Medium` entry; it was verified rather than duplicated. Its original screenshot remains private pending approval.
 
@@ -12,7 +12,7 @@
 
 | Finding | Evidence without restricted values | Publication action needed |
 |---|---|---|
-| **Genuine row-level names in reachable history** | [FPO data-quality audit](./bfsf-data-quality-audit.md) matched 15 genuine names; [field comparison](./bfsf-field-comparison.md) matched 3. Their tracked history includes commits `8f88a7e` and `5d88bb8`. | Obtain source-specific public redistribution authority **or** obtain owner approval for a privacy/rights-preserving public-history strategy. Removing current files alone does not remove reachable Git blobs. No rewrite was attempted. |
+| **Genuine row-level names in reachable history** | [FPO data-quality audit](./bfsf-data-quality-audit.md) matched 15 genuine names; [field comparison](./bfsf-field-comparison.md) matched 3. Their tracked history includes commits `92e4a84` and `8cbfd75`. | Obtain source-specific public redistribution authority **or** obtain owner approval for a privacy/rights-preserving public-history strategy. Removing current files alone does not remove reachable Git blobs. No rewrite was attempted. |
 | **Absolute local user path in history** | [Development log](./development-log.md) had a local absolute path in 46 reachable text-blob versions. The current working copy has been redacted, but prior commits retain it. | Owner reviews privacy impact and approves any history sanitization/publication approach. |
 | **Other source-derived audit material** | [Work sample](./bfsf-work-sample.md), [portfolio case study](./bfsf-portfolio-case-study.md), [source audits](./source-acquisition-audit.md) and related tracked documents discuss source fields and aggregates. | Human rights/privacy review of the **whole tracked repository and history**; a regex scan is not a legal reuse decision. Public accessibility of government material is not a reuse grant. |
 | **Links missing in a true clone** | Of 347 relative links in 84 tracked Markdown files, 17 resolved only in the developer workspace: 11 target intentionally ignored private source/workbook paths and 6 target untracked design captures/concepts. The committed [competition evidence pack](../evidence/competition/README.md) itself had 128/128 relative links resolving in the clone. | Replace public Markdown links to absent private artifacts with explanatory provenance text or authorized public originals; approve/publish or relabel design references. Never add restricted PDFs/workbooks merely to fix links. |
@@ -22,7 +22,7 @@ No source in the [rights register](./source-rights-register.md) has a documented
 
 ## Exact-commit runnable release: verified locally
 
-The clean clone remained at `dd972ee2a1ee0895aef8b99eee744da130403cc8` with a clean Git status. From that clone, the [documented setup](./competition-demo.md) was run in order: fresh Python 3.12 venv, pip upgraded to 26.3, editable project/test dependency install, `npm ci --ignore-scripts`, production Next build and [fixture command](../scripts/create_synthetic_demo.py). Results:
+The clean clone remained at `0e67cd1189b05b098af896e9b9bd059928fbca6a` with a clean Git status. From that clone, the [documented setup](./competition-demo.md) was run in order: fresh Python 3.12 venv, pip upgraded to 26.3, editable project/test dependency install, `npm ci --ignore-scripts`, production Next build and [fixture command](../scripts/create_synthetic_demo.py). Results:
 
 - Fixture generation: **268 fictional records** (FPO 1, crop 16, market 238, warehouses 4, cold storage 6, projects 3); a repeat command refused the existing target and its file hash stayed unchanged. No genuine database or private source artifact existed in the clone.
 - Exact-commit full backend suite: **119 passed**, with one upstream FastAPI/OpenTelemetry deprecation warning. TypeScript, ESLint and production build passed. `npm ci` installed 365 packages and reported 0 known vulnerabilities; a Python installed-environment advisory scan found no known vulnerabilities, while the unpublished local project was skipped by that advisory service. These are dated scans, not a security guarantee.
@@ -32,3 +32,7 @@ The clean clone remained at `dd972ee2a1ee0895aef8b99eee744da130403cc8` with a cl
 ## Decision and owner actions
 
 **Local fictional runnable release: technically verified for a private demonstration. Public repository at the current history: NO-GO.** The mandatory public GitHub deliverable is still pending. Before any push, the owner must decide on rights for genuine row-level content, approve a public-safe history strategy preserving meaningful commit evidence, resolve the absolute-path/privacy issue, fix or explain absent links, review image and model-screenshot publication, and run a final full-repository secret/license check. A new sanitized public repository or history rewrite may affect the competition's commit-history requirement; verify organizer rules before choosing either. Do not treat this report as permission to publish genuine values, rewrite history or deploy.
+
+## Later local-copy follow-up
+
+The separate [publication sanitization notice](./publication-sanitization-notice.md) records the later local-only history preparation and confirmed public-remote exposure. This original audit remains an accurate record of its audit point; it does not represent organizer approval or authorize remote remediation.

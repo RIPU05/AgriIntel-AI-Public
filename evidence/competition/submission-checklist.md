@@ -10,11 +10,12 @@
 ## Owner decisions / work still pending
 
 - [ ] Confirm official challenge deadline, rubric and exact lifecycle-stage terminology from organizer material; the eight labels here remain provisional.
-- [ ] Resolve the **NO-GO publication findings** in the [Milestone 17 audit](../../docs/publication-audit.md): reachable history contains genuine row-level names in two tracked documents and a local user path in earlier development-log blobs. A current-file edit alone does not sanitize Git history. Inspect the whole repository, rights, screenshots, absent private links and asset licenses before any public push. No history rewrite or push is authorized by this pack.
+- [ ] Review the separate [publication-copy sanitization notice](../../docs/publication-sanitization-notice.md). This local copy's history was sanitized, but the public remote still exposes restricted historical commits. No remote history rewrite, push, deployment, or submission has occurred. Confirm source rights, licenses, privacy, and the organizer's history requirements before any publication decision.
 - [ ] Privacy-review the owner-provided Milestone 16 screenshot before attaching any public copy to the [model and reasoning log](./model-reasoning-log.md). Earlier milestones still need their own verified UI/export evidence; do not infer their settings from Milestone 16.
 - [ ] Review and approve any screenshot or short demo recording; integrated-browser full-page captures previously cropped content. Exclude credentials and private documents.
 - [ ] Assemble the final Codex Evidence Pack submission wrapper, using this index and only approved artifacts; do not upload raw conversations or private session logs.
 - [ ] Decide on the **runnable local synthetic release** versus a live URL. Public deployment needs separate HTTPS/security and source-rights decisions; genuine publication is currently **NO-GO**.
+- [ ] Obtain explicit owner and organizer approval for any use of rewritten history; organizer approval is not currently established.
 - [ ] After authorization, publish the GitHub repository with commit history and verify a clean clone can follow the [demo guide](../../docs/competition-demo.md). Then submit the required links by the organizer-confirmed date.
 
 ## Final validation before any publication
