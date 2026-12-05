@@ -208,7 +208,7 @@ def test_explicit_upgrade_preserves_legacy_rows(tmp_path, monkeypatch):
             VALUES (1, 'Synthetic Legacy Reviewer', 'request_review', 'Synthetic legacy note',
                     'extracted', 'needs_review', '2026-12-02 00:00:00')""")
         connection.commit()
-    with TestClient(create_app(url)) as legacy_reader:
+    with TestClient(create_app(url, allow_test_client=True)) as legacy_reader:
         readiness = legacy_reader.get("/api/v1/review/readiness").json()
         assert readiness["state"] == "migration_required"
         assert readiness["writes_enabled"] is False

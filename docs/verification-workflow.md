@@ -1,6 +1,6 @@
 # Evidence-based verification workflow
 
-This is a local-only, unauthenticated research workflow. Reviewer names are self-reported. No LLM decision is an approval, and no historical sample row has been approved by this milestone.
+This is a local-only, operator-authenticated research workflow. New review events derive reviewer identity from the authenticated server session; historical self-reported identities remain unchanged. No LLM decision is an approval, and no genuine historical sample row has been approved.
 
 ## Decisions and transitions
 
@@ -21,13 +21,13 @@ Possible duplicates/conflicts are identified deterministically by matching sourc
 ## API and upgrade
 
 - `GET /api/v1/review/queue`: extracted/needs_review records, optional district and status filters, limit/offset, stable ID ordering, reason and duplicate flag.
-- `GET /api/v1/review/readiness`: schema compatibility, write availability, missing prerequisites, data context, self-reported identity warning and the backend transition map. A read-only GET is never treated as proof that writes are ready.
+- `GET /api/v1/review/readiness`: schema compatibility, write availability, missing prerequisites, data context, authenticated-operator identity mode and the backend transition map. A read-only GET is never treated as proof that writes are ready.
 - `GET /api/v1/records/{id}/evidence`: original source identity, hash and retrieval date, locator, raw row, normalized fields and notes.
 - `GET /api/v1/records/{id}/history`: complete event history in event-ID order.
-- `POST /api/v1/records/{id}/review`: JSON action, self-reported reviewer, reason (at least 10 non-space characters), evidence_checked, expected_status, expected_updated_at and optional normalized-field corrections. Unknown fields are rejected. A stale status or timestamp returns 409; SQLite obtains a write reservation before reading the current row. An event and record change commit atomically, and every accepted action advances updated_at.
+- `POST /api/v1/records/{id}/review`: authenticated session and CSRF, JSON action, reason (at least 10 non-space characters), evidence_checked, expected_status, expected_updated_at and optional normalized-field corrections. Client-supplied reviewer text is ignored in authenticated operation. A stale status or timestamp returns 409; SQLite obtains a write reservation before reading the current row. An event and record change commit atomically, and every accepted action advances updated_at.
 
 Review writes default to **disabled**. In Milestone 10E, the API allows them only when the database is schema-compatible, `AGRIINTEL_REVIEW_MODE=local`, the client is on loopback, and `AGRIINTEL_REVIEW_TEST_COPY=1` names an `agriintel-review-*.sqlite3` isolated copy. The Next.js server action additionally requires a same-origin loopback request and `data_context=isolated_test_copy`; it never accepts an arbitrary backend URL. Tests may use the explicit in-process TestClient override. A missing API, legacy schema or missing prerequisite fails closed. The genuine local database remains unmigrated and read-only.
 
 To exercise the workflow, create a copy with SQLite's backup API while opening the genuine database read-only, set `AGRIINTEL_DATABASE_URL` to that **copy**, and run `python -m agriintel.review_migration` only against it. The migration creates an ignored timestamped backup and is idempotent. Verify copied row/source/evidence values and foreign keys, then start the API bound to `127.0.0.1` with the three review environment settings above. Do not use a filesystem copy of a live WAL database. The copy, backups and research screenshots remain ignored. Never use test decisions as genuine verification.
 
-Genuine review is a separate owner-approved milestone: authenticate and authorize reviewers, bind services to a protected local/trusted deployment context, define role and audit-retention policy, back up and approve the genuine schema migration, and only then deliberately replace the test-copy gate. A typed self-reported name is **not** an authenticated identity; review events are persisted history, not a cryptographically immutable audit log.
+Genuine review still requires separate owner approval, source-use authority, a trusted deployment context, audit-retention policy, backed-up genuine schema migration and deliberate replacement of the test-copy gate. Authentication alone does not enable genuine review. Existing historical self-reported names remain historical values; review events are persisted history, not a cryptographically immutable audit log.

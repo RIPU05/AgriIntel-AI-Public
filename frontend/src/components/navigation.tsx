@@ -65,10 +65,11 @@ export function WorkspaceNavigation() {
       <div className="workspace-nav-brand"><BrandLogo /><span>Research workspace / historical evidence</span></div>
       <nav className="workspace-nav" aria-label="Research workspace">
         {workspaceItems.map(({ href, label }) => <WorkspaceNavLink key={href} href={href}>{label}</WorkspaceNavLink>)}
+        <form action="/auth/logout" method="post"><button type="submit">Sign out</button></form>
       </nav>
       <details className="workspace-mobile-menu">
         <summary>Sections <span aria-hidden="true">☰</span></summary>
-        <nav aria-label="Mobile workspace navigation">{workspaceItems.map(({ href, label }) => <WorkspaceNavLink key={href} href={href}>{label}</WorkspaceNavLink>)}</nav>
+        <nav aria-label="Mobile workspace navigation">{workspaceItems.map(({ href, label }) => <WorkspaceNavLink key={href} href={href}>{label}</WorkspaceNavLink>)}<form action="/auth/logout" method="post"><button type="submit">Sign out</button></form></nav>
       </details>
     </div>
   );

@@ -19,6 +19,7 @@ from .ai.research import ResearchQuery, ResearchQueryError, ResearchResponse, Re
 from .ai.schemas import AnalysisRequest, AnalysisResponse, Readiness
 from .ai.service import AIService
 from .ai.validation import InvalidAnalysis
+from .auth import COOKIE, LoginRequest, OperatorAuth, TTL_SECONDS
 from .infrastructure_api import register_infrastructure_routes
 from .database import (crop_schema_installed, initialize, make_engine,
                        market_schema_installed, needs_review_upgrade, session_factory)
@@ -29,7 +30,8 @@ MAX_PDF_BYTES = 20 * 1024 * 1024
 
 def create_app(database_url: str | None = None, *, review_mode: str | None = None,
                ingestion_mode: str | None = None, export_mode: str | None = None,
-               allow_test_client: bool = False, ai_provider=None, ai_enabled: bool | None = None) -> FastAPI:
+               allow_test_client: bool = False, enforce_auth: bool = False,
+               ai_provider=None, ai_enabled: bool | None = None) -> FastAPI:
     if ai_provider is not None and not allow_test_client:
         raise ValueError("AI provider injection is available only to isolated tests")
     engine = make_engine(database_url)
@@ -44,6 +46,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
     report_copy = (os.getenv("AGRIINTEL_EXPORT_TEST_COPY") == "1" and
         Path(engine.url.database or "").name.startswith("agriintel-report-"))
     ai_service = AIService(engine.url.database, provider=ai_provider, enabled=ai_enabled)
+    operator_auth = OperatorAuth()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -54,11 +57,55 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
     app = FastAPI(title="AgriIntel AI local research API", lifespan=lifespan)
     app.state.engine = engine
     app.state.ai_service = ai_service
+    app.state.operator_auth = operator_auth
     register_infrastructure_routes(app, engine=engine, session_factory=sessions)
+
+    @app.middleware("http")
+    async def require_operator_for_research(request: Request, call_next):
+        path = request.url.path
+        test_bypass = allow_test_client and not enforce_auth and request.client and request.client.host == "testclient"
+        if path.startswith("/api/v1/") and path != "/api/v1/auth/login" and not test_bypass:
+            try:
+                request.state.operator, _ = operator_auth.require(request,
+                    csrf=request.method not in {"GET", "HEAD", "OPTIONS"})
+            except HTTPException as exc:
+                return JSONResponse({"detail": exc.detail}, status_code=exc.status_code,
+                    headers={"Cache-Control": "no-store"})
+        return await call_next(request)
+
+    @app.post("/api/v1/auth/login")
+    def operator_login(body: LoginRequest, request: Request, response: Response):
+        token, _ = operator_auth.login(body.username, body.password,
+            request.client.host if request.client else "")
+        response.set_cookie(COOKIE, token, max_age=TTL_SECONDS, httponly=True,
+            secure=operator_auth.secure_cookie or request.url.scheme == "https", samesite="strict", path="/")
+        response.headers["Cache-Control"] = "no-store"
+        return {"operator": operator_auth.operator}
+
+    @app.get("/api/v1/auth/session")
+    def operator_session(request: Request, response: Response):
+        operator, csrf = operator_auth.require(request)
+        response.headers["Cache-Control"] = "no-store"
+        return {"operator": operator, "csrf_token": csrf}
+
+    @app.post("/api/v1/auth/logout")
+    def operator_logout(request: Request, response: Response):
+        operator_auth.require(request, csrf=True)
+        operator_auth.logout(request)
+        response.delete_cookie(COOKIE, path="/", samesite="strict",
+            secure=operator_auth.secure_cookie or request.url.scheme == "https", httponly=True)
+        response.headers["Cache-Control"] = "no-store"
+        return {"logged_out": True}
 
     @app.middleware("http")
     async def reject_unready_import_before_body(request: Request, call_next):
         if request.method == "POST" and request.url.path == "/api/v1/imports":
+            test_bypass = allow_test_client and not enforce_auth and request.client and request.client.host == "testclient"
+            if not test_bypass:
+                try:
+                    operator_auth.require(request, csrf=True)
+                except HTTPException as exc:
+                    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
             client_host = request.client.host if request.client else ""
             local_client = client_host in {"127.0.0.1", "::1"} or (allow_test_client and client_host == "testclient")
             if import_mode != "local" or (not ingestion_copy and not allow_test_client) or not local_client or needs_review_upgrade(engine):
@@ -629,7 +676,7 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
             if status in transitions] for status in ("extracted", "needs_review", "human_verified", "rejected")}
         return {"state": state, "schema_compatible": schema_compatible,
             "writes_enabled": writes_enabled, "prerequisites": prerequisites,
-            "reviewer_identity": "self_reported",
+            "reviewer_identity": "authenticated_operator" if getattr(request.state, "operator", None) else "self_reported",
             "data_context": "isolated_test_copy" if test_copy else "local_research",
             "actions_by_status": actions_by_status, "transitions": review.TRANSITIONS}
 
@@ -675,7 +722,8 @@ def create_app(database_url: str | None = None, *, review_mode: str | None = Non
         corrections = (request.corrections.model_dump(exclude_unset=True) if request.corrections else None)
         try:
             record, event = review.perform_review(session, record_id=record_id,
-                action=request.action, reviewer=request.reviewer, reason=request.reason,
+                action=request.action, reviewer=getattr(http_request.state, "operator", None) or request.reviewer,
+                reason=request.reason,
                 evidence_checked=request.evidence_checked, corrections=corrections,
                 expected_status=request.expected_status,
                 expected_updated_at=request.expected_updated_at)

@@ -22,7 +22,7 @@ def upload(client, source_id=SOURCE, pdf=PDF, csv=CSV):
 def test_catalogue_and_default_disabled(tmp_path, monkeypatch):
     source = replace(next(iter(imports.SOURCES.values())), id=SOURCE, source_sha256=hashlib.sha256(PDF).hexdigest())
     monkeypatch.setitem(imports.SOURCES, SOURCE, source)
-    with TestClient(create_app(f"sqlite:///{(tmp_path / 'ordinary.sqlite3').as_posix()}")) as client:
+    with TestClient(create_app(f"sqlite:///{(tmp_path / 'ordinary.sqlite3').as_posix()}", allow_test_client=True)) as client:
         catalogue = client.get("/api/v1/source-catalogue")
         assert catalogue.status_code == 200
         entry = next(item for item in catalogue.json() if item["id"] == SOURCE)

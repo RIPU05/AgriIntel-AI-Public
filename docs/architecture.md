@@ -1,6 +1,6 @@
 # Research architecture
 
-> Status: four standalone research domains are implemented. Product feature scope is frozen. Genuine data activation, source-rights decisions, authentication and deployment are not part of Milestone 12E.
+> Status: four standalone research domains and minimal local operator authentication are implemented. Product feature scope is frozen. Genuine data activation, source-rights decisions and deployment remain blocked.
 
 ## Implemented boundaries
 
@@ -9,6 +9,7 @@
 - Ask AgriIntel uses fixed deterministic SQLAlchemy query shapes against installed local tables. It routes citations to each domain's existing evidence detail page. It never calls a model, writes a record, generates SQL from the question, or merges statistical measures.
 - Review states distinguish extracted, needs-review, human-verified and rejected claims. An extracted row is not a verified organization or facility.
 - Existing reports and CSV/XLSX export remain **FPO-only** and retain their established rights and genuine-data restrictions. No cross-domain report or new format was added.
+- FastAPI denies `/api/v1/` research and operational access without an operator session by default. Next.js redirects unauthenticated workspace navigation; backend authorization, CSRF and existing operational gates remain authoritative. See [minimal operator security](./authentication-authorization.md).
 - Crop, market and infrastructure schema installation requires explicit guarded migrations and never runs at ordinary startup. The genuine database currently has 15 FPO records and none of those three schemas.
 
 ~~~mermaid

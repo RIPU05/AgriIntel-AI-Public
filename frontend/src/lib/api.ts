@@ -1,4 +1,5 @@
 /** Typed server-only boundary for the local FastAPI v1 contract. */
+import { operatorHeaders } from "@/lib/operator-auth";
 export type ReviewStatus = "extracted" | "needs_review" | "human_verified" | "rejected";
 
 export type CropReviewStatus = ReviewStatus;
@@ -47,7 +48,7 @@ export interface ReviewReadiness {
   schema_compatible: boolean;
   writes_enabled: boolean;
   prerequisites: string[];
-  reviewer_identity: "self_reported";
+  reviewer_identity: "self_reported" | "authenticated_operator";
   data_context: "local_research" | "isolated_test_copy";
   actions_by_status: Record<ReviewStatus, ReviewAction[]>;
   transitions: Record<ReviewAction, Partial<Record<ReviewStatus, ReviewStatus>>>;
@@ -55,7 +56,7 @@ export interface ReviewReadiness {
 
 export interface ReviewSubmission {
   action: ReviewAction;
-  reviewer: string;
+  reviewer?: string;
   reason: string;
   evidence_checked: boolean;
   expected_status: ReviewStatus;
@@ -308,7 +309,7 @@ async function get<T>(path: string, params?: object): Promise<T> {
   }
   let response: Response;
   try {
-    response = await fetch(url, { cache: "no-store" });
+    response = await fetch(url, { cache: "no-store", headers: await operatorHeaders() });
   } catch {
     throw new ApiError(0, "The local research API is unavailable.");
   }
@@ -367,7 +368,7 @@ export const researchApi = {
   researchQuery: async (body: { question: string; district?: string; search?: string; review_status?: ReviewStatus; limit?: number }): Promise<ResearchResponse> => {
     const url = new URL("/api/v1/ai/research/query", baseUrl());
     let response: Response;
-    try { response = await fetch(url, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+    try { response = await fetch(url, { method: "POST", cache: "no-store", headers: { ...await operatorHeaders(true), "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
     catch { throw new ApiError(0, "The local research API is unavailable."); }
     if (!response.ok) {
       const payload: unknown = await response.json().catch(() => null);
@@ -379,7 +380,7 @@ export const researchApi = {
   previewDocument: async (body: FormData): Promise<ExtractionPreview> => {
     const url = new URL("/api/v1/extraction/preview", baseUrl());
     let response: Response;
-    try { response = await fetch(url, { method: "POST", cache: "no-store", body }); }
+    try { response = await fetch(url, { method: "POST", cache: "no-store", headers: await operatorHeaders(true), body }); }
     catch { throw new ApiError(0, "The local extraction API is unavailable."); }
     if (!response.ok) {
       const payload: unknown = await response.json().catch(() => null);
@@ -392,7 +393,7 @@ export const researchApi = {
     const url = new URL("/api/v1/ai/evidence-analysis", baseUrl());
     let response: Response;
     try { response = await fetch(url, { method: "POST", cache: "no-store",
-      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ record_id: recordId, question }) }); }
+      headers: { ...await operatorHeaders(true), "Content-Type": "application/json" }, body: JSON.stringify({ record_id: recordId, question }) }); }
     catch { throw new ApiError(0, "The local AI service is unavailable."); }
     if (!response.ok) {
       const payload: unknown = await response.json().catch(() => null);
@@ -404,7 +405,7 @@ export const researchApi = {
   downloadReport: async (body: { format: "csv" | "xlsx"; confirmed: true } & ReportQuery): Promise<Response> => {
     const url = new URL("/api/v1/reports/export", baseUrl());
     let response: Response;
-    try { response = await fetch(url, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+    try { response = await fetch(url, { method: "POST", cache: "no-store", headers: { ...await operatorHeaders(true), "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
     catch { throw new ApiError(0, "The local export API is unavailable."); }
     if (!response.ok) {
       const payload: unknown = await response.json().catch(() => null);
@@ -416,7 +417,7 @@ export const researchApi = {
   submitImport: async (body: FormData): Promise<ImportSubmissionResult> => {
     const url = new URL("/api/v1/imports", baseUrl());
     let response: Response;
-    try { response = await fetch(url, { method: "POST", cache: "no-store", body }); }
+    try { response = await fetch(url, { method: "POST", cache: "no-store", headers: await operatorHeaders(true), body }); }
     catch { throw new ApiError(0, "The local ingestion API is unavailable."); }
     if (!response.ok) {
       const payload: unknown = await response.json().catch(() => null);
@@ -430,7 +431,7 @@ export const researchApi = {
     let response: Response;
     try {
       response = await fetch(url, { method: "POST", cache: "no-store",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        headers: { ...await operatorHeaders(true), "Content-Type": "application/json" }, body: JSON.stringify(body) });
     } catch {
       throw new ApiError(0, "The local review API is unavailable.");
     }

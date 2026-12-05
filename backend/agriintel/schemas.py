@@ -128,7 +128,7 @@ class Correction(BaseModel):
 class ReviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     action: Literal["request_review", "correct", "approve", "reject", "resolve_duplicate"]
-    reviewer: str = Field(min_length=1, max_length=200)
+    reviewer: str | None = Field(default=None, min_length=1, max_length=200)
     reason: str = Field(min_length=1, max_length=2000)
     evidence_checked: bool
     expected_status: Literal["extracted", "needs_review", "human_verified", "rejected"]
@@ -141,7 +141,7 @@ class ReviewReadiness(BaseModel):
     schema_compatible: bool
     writes_enabled: bool
     prerequisites: list[str]
-    reviewer_identity: Literal["self_reported"]
+    reviewer_identity: Literal["self_reported", "authenticated_operator"]
     data_context: Literal["local_research", "isolated_test_copy"]
     actions_by_status: dict[str, list[str]]
     transitions: dict[str, dict[str, str]]

@@ -26,7 +26,6 @@ export async function submitReviewDecision(_previous: ReviewActionState, data: F
 
   const id = Number(field(data, "record_id"));
   const action = field(data, "action") as ReviewAction;
-  const reviewer = field(data, "reviewer");
   const reason = field(data, "reason");
   const expectedStatus = field(data, "expected_status") as ReviewStatus;
   const expectedUpdatedAt = field(data, "expected_updated_at");
@@ -37,7 +36,6 @@ export async function submitReviewDecision(_previous: ReviewActionState, data: F
       || !expectedUpdatedAt || Number.isNaN(Date.parse(expectedUpdatedAt))) {
     return { error: "The record or review state is invalid. Reload the evidence and try again." };
   }
-  if (reviewer.length < 1 || reviewer.length > 200) return { error: "Enter a self-reported reviewer name (up to 200 characters)." };
   if (reason.length < 10 || reason.length > 2000) return { error: "Enter a meaningful reason of 10–2000 characters." };
   if ((action === "approve" || action === "resolve_duplicate") && !evidenceChecked) return { error: "Confirm that you checked the source evidence before this decision." };
 
@@ -74,7 +72,7 @@ export async function submitReviewDecision(_previous: ReviewActionState, data: F
     return { error: "That action is not permitted from the current review state." };
   }
 
-  const body: ReviewSubmission = { action, reviewer, reason, evidence_checked: evidenceChecked,
+  const body: ReviewSubmission = { action, reason, evidence_checked: evidenceChecked,
     expected_status: expectedStatus, expected_updated_at: expectedUpdatedAt,
     ...(action === "correct" ? { corrections } : {}) };
   let eventId: number;
