@@ -11,7 +11,7 @@
 
 - [ ] Confirm official challenge deadline, rubric and exact lifecycle-stage terminology from organizer material; the eight labels here remain provisional.
 - [ ] Inspect *all tracked repository content*, not only this pack, for genuine source-derived values, contact details, rights restrictions, screenshots, absolute paths and third-party asset licenses before making the repository public. The current branch is local and ahead of upstream; no push is authorized by this pack.
-- [ ] If actual Codex UI/export records exist, fill the [model and reasoning log](./model-reasoning-log.md) with exact observed settings and privacy-reviewed proof. Do not invent historic models, effort, tokens or costs.
+- [ ] Privacy-review the owner-provided Milestone 16 screenshot before attaching any public copy to the [model and reasoning log](./model-reasoning-log.md). Earlier milestones still need their own verified UI/export evidence; do not infer their settings from Milestone 16.
 - [ ] Review and approve any screenshot or short demo recording; integrated-browser full-page captures previously cropped content. Exclude credentials and private documents.
 - [ ] Assemble the final Codex Evidence Pack submission wrapper, using this index and only approved artifacts; do not upload raw conversations or private session logs.
 - [ ] Decide on the **runnable local synthetic release** versus a live URL. Public deployment needs separate HTTPS/security and source-rights decisions; genuine publication is currently **NO-GO**.
