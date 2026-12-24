@@ -42,10 +42,10 @@ The official submission form confirms these exact stages: **Understand, Plan, Bu
 
 - **Activity/evidence:** prepared a source-only local release with setup instructions and an overwrite-refusing fictional fixture. See the [runnable demo guide](../../docs/competition-demo.md) and [working result](./working-result.md).
 - **Verified commits:** `0e379a3` adds the fixture generator and tests; `4fba9cd` adds the resolved Python lock and third-party notices; `92ec53b` records the final evidence-reference correction.
-- **Limit/status:** **publication remains pending**. The clean clone was verified GO for publication preparation; no public repository, published release URL, deployment, or submission is claimed.
+- **Limit/status:** the public repository and `v1.0.0` source release are now verified. No hosted deployment or competition submission is claimed.
 
 ## 8. Automate
 
-- **Activity/evidence:** committed repeatable synthetic-fixture generation and evaluation controls; see [demo script](../../scripts/create_synthetic_demo.py), [demo tests](../../tests/test_competition_demo.py), and [evaluation runner](../../backend/agriintel/ai/evaluation.py).
+- **Activity/evidence:** committed repeatable synthetic-fixture generation and evaluation controls, plus the tracked [GitHub Actions workflow](../../.github/workflows/ci.yml); see [demo script](../../scripts/create_synthetic_demo.py), [demo tests](../../tests/test_competition_demo.py), and [evaluation runner](../../backend/agriintel/ai/evaluation.py). Public run evidence is recorded in the Phase 19A audit.
 - **Verified commits:** `0e379a3` adds the 268-record synthetic fixture generator/verifier and tests; `65a6dc1` adds the bounded synthetic evaluation runner and tests.
-- **Limit:** no CI workflow, scheduled refresh, automatic verification, or public deployment is claimed; these are optional, not required by the supplied competition requirements.
+- **Limit:** no scheduled refresh, automatic publication, or public deployment is claimed. The workflow validates changes but does not configure branch protection or required checks.

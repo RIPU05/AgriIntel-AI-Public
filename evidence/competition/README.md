@@ -14,14 +14,18 @@ This is the entry point to the repository-backed Codex Evidence Pack, not a raw 
 
 The [judging matrix](./judging-criteria-matrix.md) summarizes evidence, verified surviving commits, implementation/test files, and limitations for every category. Check commit references from the repository root with `git show <short-hash>`; a surviving related commit supports its own diff only and does not replace a pruned original reference.
 
+The [benchmark and usability summary](./benchmark-usability-summary.md) preserves the automated Phase 18E.4 results and the internal Phase 18F assessment. It distinguishes execution success from answer accuracy and does not claim human validation.
+
+Phase 19A also verified the public [PR #1](https://github.com/RIPU05/AgriIntel-AI-Public/pull/1): Codex first reported a branch-protection documentation finding, commit `ef4f77f` clarified that enforcement boundary, and the subsequent Codex review completed with no unresolved findings. The three successful public workflow runs are linked from [CI validation](../../docs/ci-validation.md).
+
 ## Lifecycle terminology
 
 The confirmed official stages are **Understand, Plan, Build, Test, Review, Document, Ship, Automate**. The lifecycle map uses those exact labels; historical tracker wording is retained where it records authentic prior entries. Original commit references that cannot be verified after sanitization remain marked unavailable.
 
 ## Working result and publication boundary
 
-The [local runnable guide](../../docs/competition-demo.md) uses clearly fictional synthetic data; genuine research data and uncleared source-derived material are excluded. The clean independent clone received **GO for publication preparation**, not a claim of publication. **Ship/publication remains pending** until a public repository/release actually exists. See the [publication sanitization notice](../../docs/publication-sanitization-notice.md), [source-rights register](../../docs/source-rights-register.md), and [release readiness](../../docs/release-readiness.md). Earlier public exposure is not claimed erased from copies, forks, or caches.
+The [local runnable guide](../../docs/competition-demo.md) uses clearly fictional synthetic data; genuine research data and uncleared source-derived material are excluded. The repository is now public at [RIPU05/AgriIntel-AI-Public](https://github.com/RIPU05/AgriIntel-AI-Public), and the published [v1.0.0 release](https://github.com/RIPU05/AgriIntel-AI-Public/releases/tag/v1.0.0) contains the source ZIP. This does not claim a hosted application or competition submission. See the [publication sanitization notice](../../docs/publication-sanitization-notice.md), [source-rights register](../../docs/source-rights-register.md), and [release readiness](../../docs/release-readiness.md). Earlier public exposure is not claimed erased from copies, forks, or caches.
 
 The synthetic application-model smoke attempt returned HTTP 401 before a model response; it does not establish live model quality. The application API model configuration is distinct from the Codex models used during development. The Milestone 16 Codex setting is owner-reported; its original screenshot remains private and was not independently inspected. Historical settings and token usage are not inferred.
 
-The proposed repository/release metadata is planning only; no proposed URL is claimed to exist. The initial project commit is dated 1 December 2026, after the 27 November workshop date. The exact challenge-window dates are not present in this pack, so eligibility against that window is unresolved.
+The repository and release URLs are now verified. The initial project commit is dated 1 December 2026, after the 27 November workshop date. The exact challenge-window dates are not present in this pack, so eligibility against that window remains unresolved.

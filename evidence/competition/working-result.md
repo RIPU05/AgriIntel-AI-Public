@@ -14,4 +14,6 @@ The repository contains backend and frontend source, automated tests, architectu
 
 ## Boundaries
 
-The application OpenAI integration is not part of the synthetic smoke test or a claim of live model quality. No confidential employer/customer material, private database, source PDF/workbook, credentials, or source-derived research table belongs in the archive. See the [source-rights register](../../docs/source-rights-register.md), [release readiness](../../docs/release-readiness.md), and [history sanitization notice](../../docs/publication-sanitization-notice.md). The local runnable release is prepared; **Ship/public publication remains pending**.
+The application OpenAI integration is not part of the synthetic smoke test or a claim of live model quality. No confidential employer/customer material, private database, source PDF/workbook, credentials, or source-derived research table belongs in the archive. See the [source-rights register](../../docs/source-rights-register.md), [release readiness](../../docs/release-readiness.md), and [history sanitization notice](../../docs/publication-sanitization-notice.md). The local runnable release is prepared and the public repository/release are now available. No hosted application or competition submission is claimed.
+
+The [benchmark and usability summary](./benchmark-usability-summary.md) records the preserved automated results and internal engineering assessment without claiming human validation.

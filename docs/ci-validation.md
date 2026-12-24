@@ -59,5 +59,9 @@ Automation makes these existing release checks repeatable for every proposed
 change and reports failures for review. This workflow does not configure
 repository branch protection or required checks; repository administrators
 must enable those rules separately if CI is to be a merge requirement. A
-successful local run is not a claim that GitHub Actions has passed; consult
-the workflow run after this branch is published and opened for review.
+successful local run is not by itself evidence of a remote run. Phase 19A
+verified these public runs for the merged workflow:
+
+- [Pull request run 47565697152](https://github.com/RIPU05/AgriIntel-AI-Public/actions/runs/47565697152) — success.
+- [Pull request synchronization run 47566313691](https://github.com/RIPU05/AgriIntel-AI-Public/actions/runs/47566313691) — success.
+- [Merged-main run 47567585626](https://github.com/RIPU05/AgriIntel-AI-Public/actions/runs/47567585626) — success.

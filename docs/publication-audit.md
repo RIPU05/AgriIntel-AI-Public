@@ -1,6 +1,8 @@
 # Milestone 17 — publication audit and exact-commit runnable-release validation
 
-**Decision: NO-GO for pushing the current Git history to a public repository.** The committed runnable synthetic release works locally, but reachable commits contain restricted source-derived FPO row names and an absolute local user path. No push, deployment, history rewrite or submission was authorized or performed. No separate Milestone 17 brief was found in tracked documentation; this audit follows the owner's stated publication and exact-commit scope.
+**Historical Milestone 17 decision: NO-GO for pushing the then-current Git history to a public repository.** The committed runnable synthetic release worked locally, but that audit identified reachable-history and privacy concerns. This section preserves the original audit point and chronology.
+
+**Phase 19A remote status:** the configured remote now points to the public repository [RIPU05/AgriIntel-AI-Public](https://github.com/RIPU05/AgriIntel-AI-Public). Read-only GitHub API verification on 24 December 2026 confirmed public visibility, default branch `main`, latest remote commit `ffb44524b915882766a6cd49471ac6a48b260b73`, merged PR [#1](https://github.com/RIPU05/AgriIntel-AI-Public/pull/1), successful Actions runs, and published release [v1.0.0](https://github.com/RIPU05/AgriIntel-AI-Public/releases/tag/v1.0.0). This does not claim organizer acceptance, a hosted application, or competition submission.
 
 ## Scope and method
 
@@ -31,7 +33,7 @@ The clean clone remained at `0e67cd1189b05b098af896e9b9bd059928fbca6a` with a cl
 
 ## Decision and owner actions
 
-**Local fictional runnable release: technically verified for a private demonstration. Public repository at the current history: NO-GO.** The mandatory public GitHub deliverable is still pending. Before any push, the owner must decide on rights for genuine row-level content, approve a public-safe history strategy preserving meaningful commit evidence, resolve the absolute-path/privacy issue, fix or explain absent links, review image and model-screenshot publication, and run a final full-repository secret/license check. A new sanitized public repository or history rewrite may affect the competition's commit-history requirement; verify organizer rules before choosing either. Do not treat this report as permission to publish genuine values, rewrite history or deploy.
+**Historical local fictional runnable release decision:** technically verified for a private demonstration at that audit point. Phase 19A confirms that a public repository and source release now exist; the remaining publication actions are organizer/owner review items, not unverified claims. Do not treat this report as permission to expose genuine values, rewrite history, deploy, or submit.
 
 ## Later local-copy follow-up
 

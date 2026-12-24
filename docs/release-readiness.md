@@ -12,6 +12,6 @@ The local demonstration is read-only, binds to loopback, uses a single backend w
 
 ## Publication status
 
-This is a locally prepared source candidate, not a public repository or release. The original GitHub repository was owner-confirmed private and authenticated metadata verified that visibility on 5 December 2026. It had previously been publicly reachable; this visibility change does not establish erasure from prior copies. Do not claim public shipment or competition submission before those actions occur.
+Phase 19A verified the public repository [RIPU05/AgriIntel-AI-Public](https://github.com/RIPU05/AgriIntel-AI-Public) and published [v1.0.0 source release](https://github.com/RIPU05/AgriIntel-AI-Public/releases/tag/v1.0.0). The original GitHub repository was owner-confirmed private and had previously been publicly reachable; this does not establish erasure from prior copies. No hosted application or competition submission is claimed.
 
 The [competition demo guide](./competition-demo.md) contains runnable setup instructions. Dependency pins are recorded in [requirements-py312-lock.txt](../requirements-py312-lock.txt), with package license inventory in [third-party notices](./third-party-notices.md). No project license is selected or added.

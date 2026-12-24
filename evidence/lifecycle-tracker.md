@@ -14,6 +14,7 @@ Source-derived record values, extracted research tables, restricted excerpts, un
 - **Milestone 16 — 2026-12-05:** Codex competition evidence pack, model/effort evidence limitations, and link/reference checks.
 - **Milestone 17 — 2026-12-05:** publication audit and exact-commit runnable-release validation.
 - **Phase 18B — 2026-12-05:** added bounded GitHub Actions backend/frontend validation on `competition/ci-validation`; local checks passed, while no remote Actions result is claimed before publication.
+- **Phase 19A — 2026-12-24:** read-only public remote audit verified `RIPU05/AgriIntel-AI-Public` is public, `main` is at `ffb4452`, PR #1 is merged, three CI runs succeeded, and release `v1.0.0` is published. Documentation was reconciled without rerunning benchmarks or changing product code.
 
 ## Publication sanitization follow-up — 2026-12-05
 
